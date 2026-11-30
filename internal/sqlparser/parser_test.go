@@ -40,12 +40,59 @@ func TestSemicolons(t *testing.T) {
 		{line: "END\u3000; -- comment", result: true},
 		{line: "END\u2028--;", result: false},
 		{line: "END;\u0085", result: true},
+		// "--" inside quoted strings or identifiers is not a comment (#699).
+		{line: "COMMENT='Look at this cool arrow -->';", result: true},
+		{line: "COMMENT='Look at this cool arrow -->'; -- trailing", result: true},
+		{line: "SELECT '-- not a comment';", result: true},
+		{line: "SELECT '-- not a comment' -- real comment;", result: false},
+		{line: `COMMENT="Look at this cool arrow -->";`, result: true},
+		{line: `COMMENT="arrow -->"; -- trailing`, result: true},
+		{line: "SELECT `col -- name` FROM t;", result: true},
+		// Doubled-quote SQL escapes.
+		{line: "INSERT INTO t VALUES ('It''s -- ok');", result: true},
+		{line: "INSERT INTO t VALUES ('It''s -- ok'); -- comment", result: true},
+		{line: `SELECT "a "" -- b";`, result: true},
+		{line: "SELECT `a `` -- b`;", result: true},
+		// Backslash escapes (MySQL / Postgres E'...').
+		{line: `INSERT INTO t VALUES ('It\'s -- ok');`, result: true},
+		{line: `INSERT INTO t VALUES ('It\'s -- ok'); -- comment`, result: true},
+		{line: `INSERT INTO t VALUES ('trailing \\'); -- comment`, result: true},
+		{line: `INSERT INTO t VALUES ('a''\'b -- c');`, result: true},
+		{line: `INSERT INTO t VALUES ('a\'');`, result: true},
+		{line: `INSERT INTO t VALUES ('a\\\'b -- c');`, result: true},
+		{line: `INSERT INTO t VALUES ("It\"s -- ok");`, result: true},
+		{line: `INSERT INTO t VALUES ('It\'s a -- comment ;')`, result: false},
+		{line: `INSERT INTO t VALUES (E'It\'s -- ok');`, result: true},
+		// Empty quotes and identifiers with '$' / 'E' prefix.
+		{line: "SELECT '';", result: true},
+		{line: "SELECT $$$$;", result: true},
+		{line: "SELECT v$session$1;", result: true},
+		{line: "SELECT 1 /**/;", result: true},
+		// Standard SQL literal trailing backslash (Postgres / SQLite).
+		{line: `INSERT INTO t VALUES ('C:\');`, result: true},
+		{line: `SELECT REPLACE(path, '\', '/');`, result: true},
+		{line: `SELECT REPLACE(path, '\', '/'); -- normalize`, result: true},
+		// Line comments without preceding whitespace.
+		{line: "SELECT 'a';--comment", result: true},
+		{line: "SELECT 1;--comment", result: true},
+		{line: "SELECT 1--2;", result: false},
+		{line: "SELECT 1 - -2;", result: true},
+		// PostgreSQL dollar-quoted strings and positional parameters.
+		{line: "SELECT $$a -- b$$;", result: true},
+		{line: "SELECT $tag$a -- b$tag$;", result: true},
+		{line: "SELECT $$a -- b$$; -- trailing", result: true},
+		{line: "SELECT $1 + $2;", result: true},
+		// Block comments.
+		{line: "SELECT 1 /* -- */;", result: true},
+		{line: "SELECT 1; /* trailing comment */", result: true},
+		{line: "SELECT 1 /* comment ; */", result: false},
+		{line: "SELECT 1 /*/ -- */;", result: true},
 	}
 
 	for _, test := range tests {
 		r := endsWithSemicolon(test.line)
 		if r != test.result {
-			t.Errorf("incorrect semicolon. got %v, want %v", r, test.result)
+			t.Errorf("endsWithSemicolon(%q): got %v, want %v", test.line, r, test.result)
 		}
 	}
 }
@@ -626,4 +673,195 @@ func TestLongLine(t *testing.T) {
 	tooLong := "SELECT '" + strings.Repeat("x", scanBufSize) + "';\n"
 	_, _, err = ParseSQLMigration(strings.NewReader("-- +goose Up\n"+tooLong), DirectionUp, debug)
 	require.Error(t, err)
+}
+
+func TestParseSQLMigrationQuotedDashesAndMultiline(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		sql      string
+		wantUp   []string
+		wantDown []string
+	}{
+		{
+			name: "issue_699_mysql_comment_arrow",
+			sql: `-- +goose Up
+CREATE TABLE t1 (
+    c1 INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    c2 VARCHAR(100))
+ENGINE=InnoDB
+COMMENT='Look at this cool arrow -->';
+
+CREATE TABLE t2 (
+    c1 INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    c2 VARCHAR(100))
+ENGINE=InnoDB;
+
+-- +goose Down
+DROP TABLE t1;
+DROP TABLE t2;
+`,
+			wantUp: []string{
+				"CREATE TABLE t1 (\n    c1 INT NOT NULL AUTO_INCREMENT PRIMARY KEY,\n    c2 VARCHAR(100))\nENGINE=InnoDB\nCOMMENT='Look at this cool arrow -->';",
+				"CREATE TABLE t2 (\n    c1 INT NOT NULL AUTO_INCREMENT PRIMARY KEY,\n    c2 VARCHAR(100))\nENGINE=InnoDB;",
+			},
+			wantDown: []string{
+				"DROP TABLE t1;",
+				"DROP TABLE t2;",
+			},
+		},
+		{
+			name: "multiline_single_quote_with_trailing_comment",
+			sql: `-- +goose Up
+INSERT INTO notes (body) VALUES ('line 1
+line 2'); -- trailing comment
+
+SELECT 1;
+
+-- +goose Down
+DELETE FROM notes;
+`,
+			wantUp: []string{
+				"INSERT INTO notes (body) VALUES ('line 1\nline 2'); -- trailing comment",
+				"SELECT 1;",
+			},
+			wantDown: []string{
+				"DELETE FROM notes;",
+			},
+		},
+		{
+			name: "multiline_single_quote_with_semicolon_and_dashes",
+			sql: `-- +goose Up
+INSERT INTO notes (body) VALUES ('line 1;
+line 2 -- not a comment
+line 3');
+
+SELECT 1;
+
+-- +goose Down
+DELETE FROM notes;
+`,
+			wantUp: []string{
+				"INSERT INTO notes (body) VALUES ('line 1;\nline 2 -- not a comment\nline 3');",
+				"SELECT 1;",
+			},
+			wantDown: []string{
+				"DELETE FROM notes;",
+			},
+		},
+		{
+			name: "multiline_mysql_backslash_escape",
+			sql: `-- +goose Up
+INSERT INTO notes (body) VALUES ('It\'s a
+multiline -- string');
+
+SELECT 1;
+
+-- +goose Down
+DELETE FROM notes;
+`,
+			wantUp: []string{
+				`INSERT INTO notes (body) VALUES ('It\'s a` + "\n" + `multiline -- string');`,
+				"SELECT 1;",
+			},
+			wantDown: []string{
+				"DELETE FROM notes;",
+			},
+		},
+		{
+			name: "multiline_mysql_backslash_escape_on_second_line",
+			sql: `-- +goose Up
+INSERT INTO notes (body) VALUES ('line 1
+It\'s -- ok'); -- trailing
+
+SELECT 1;
+
+-- +goose Down
+DELETE FROM notes;
+`,
+			wantUp: []string{
+				"INSERT INTO notes (body) VALUES ('line 1\n" + `It\'s -- ok'); -- trailing`,
+				"SELECT 1;",
+			},
+			wantDown: []string{
+				"DELETE FROM notes;",
+			},
+		},
+		{
+			name: "multiline_postgres_literal_backslash",
+			sql: `-- +goose Up
+SELECT REPLACE(
+    path, '\', '/'
+);
+
+SELECT 1;
+
+-- +goose Down
+SELECT 2;
+`,
+			wantUp: []string{
+				"SELECT REPLACE(\n    path, '\\', '/'\n);",
+				"SELECT 1;",
+			},
+			wantDown: []string{
+				"SELECT 2;",
+			},
+		},
+		{
+			name: "multiline_dollar_quoted_with_semicolon_and_dashes",
+			sql: `-- +goose Up
+INSERT INTO notes (body) VALUES ($tag$line 1;
+line 2 -- not a comment$tag$);
+
+SELECT 1;
+
+-- +goose Down
+DELETE FROM notes;
+`,
+			wantUp: []string{
+				"INSERT INTO notes (body) VALUES ($tag$line 1;\nline 2 -- not a comment$tag$);",
+				"SELECT 1;",
+			},
+			wantDown: []string{
+				"DELETE FROM notes;",
+			},
+		},
+		{
+			name: "multiline_block_comment_with_semicolon_and_dashes",
+			sql: `-- +goose Up
+/*
+ * leading comment;
+ * with -- dashes
+ */
+SELECT 1; /* trailing
+block comment */
+
+SELECT 2;
+
+-- +goose Down
+SELECT 3;
+`,
+			wantUp: []string{
+				"/*\n * leading comment;\n * with -- dashes\n */\nSELECT 1; /* trailing\nblock comment */",
+				"SELECT 2;",
+			},
+			wantDown: []string{
+				"SELECT 3;",
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			up, _, err := ParseSQLMigration(strings.NewReader(tc.sql), DirectionUp, debug)
+			require.NoError(t, err)
+			require.Equal(t, tc.wantUp, up)
+
+			down, _, err := ParseSQLMigration(strings.NewReader(tc.sql), DirectionDown, debug)
+			require.NoError(t, err)
+			require.Equal(t, tc.wantDown, down)
+		})
+	}
 }

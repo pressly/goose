@@ -9,6 +9,8 @@ import (
 	"log"
 	"os"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/mfridman/interpolate"
 )
@@ -105,6 +107,7 @@ func ParseSQLMigration(r io.Reader, direction Direction, debug bool) (stmts []st
 	useEnvsub := false
 
 	var buf bytes.Buffer
+	var stmtScan stmtScanner
 	for scanner.Scan() {
 		line := scanner.Text()
 		if debug {
@@ -220,12 +223,14 @@ func ParseSQLMigration(r io.Reader, direction Direction, debug bool) (stmts []st
 		case gooseUp, gooseStatementBeginUp, gooseStatementEndUp:
 			if direction == DirectionDown {
 				buf.Reset()
+				stmtScan.reset()
 				stateMachine.print("ignore down")
 				continue
 			}
 		case gooseDown, gooseStatementBeginDown, gooseStatementEndDown:
 			if direction == DirectionUp {
 				buf.Reset()
+				stmtScan.reset()
 				stateMachine.print("ignore up")
 				continue
 			}
@@ -235,25 +240,29 @@ func ParseSQLMigration(r io.Reader, direction Direction, debug bool) (stmts []st
 
 		switch stateMachine.get() {
 		case gooseUp:
-			if endsWithSemicolon(line) {
+			if stmtScan.scanLine(line) {
 				stmts = append(stmts, cleanupStatement(buf.String()))
 				buf.Reset()
+				stmtScan.reset()
 				stateMachine.print("store simple Up query")
 			}
 		case gooseDown:
-			if endsWithSemicolon(line) {
+			if stmtScan.scanLine(line) {
 				stmts = append(stmts, cleanupStatement(buf.String()))
 				buf.Reset()
+				stmtScan.reset()
 				stateMachine.print("store simple Down query")
 			}
 		case gooseStatementEndUp:
 			stmts = append(stmts, cleanupStatement(buf.String()))
 			buf.Reset()
+			stmtScan.reset()
 			stateMachine.print("store Up statement")
 			stateMachine.set(gooseUp)
 		case gooseStatementEndDown:
 			stmts = append(stmts, cleanupStatement(buf.String()))
 			buf.Reset()
+			stmtScan.reset()
 			stateMachine.print("store Down statement")
 			stateMachine.set(gooseDown)
 		}
@@ -353,18 +362,258 @@ func cleanupStatement(input string) string {
 	return strings.TrimSpace(input)
 }
 
-// Checks the line to see if the line has a statement-ending semicolon
-// or if the line contains a double-dash comment.
-//
-// The line is split into words on Unicode whitespace, the same way
-// bufio.ScanWords does, and the words before the first "--" are inspected.
+// endsWithSemicolon reports whether a standalone SQL line ends with a semicolon
+// outside of quoted strings, quoted identifiers, dollar-quoted strings, and
+// SQL comments ("--" line comments and "/* ... */" block comments).
 func endsWithSemicolon(line string) bool {
-	prev := ""
-	for word := range strings.FieldsSeq(line) {
-		if strings.HasPrefix(word, "--") {
-			break
-		}
-		prev = word
+	var s stmtScanner
+	return s.scanLine(line)
+}
+
+type scanState uint8
+
+const (
+	scanNormal scanState = iota
+	scanSingleQuote
+	scanDoubleQuote
+	scanBacktick
+	scanDollarQuote
+	scanBlockComment
+)
+
+// stmtScanner tracks quote and comment state across lines of a single SQL
+// statement so that "--" or ";" inside string literals, quoted identifiers,
+// PostgreSQL dollar-quoted strings, or block comments do not trigger premature
+// comment stripping or statement splitting.
+//
+// Because goose parses SQL without knowing the target dialect, a backslash
+// before a quote inside plain single or double quotes is ambiguous (MySQL
+// treats \' as an escape, whereas ANSI SQL, PostgreSQL, and SQLite treat \ as
+// a literal character). By default we scan with standard SQL rules (doubled
+// quotes plus PostgreSQL E'...' escapes) and fork a parallel backslash-escape
+// state for the current statement only when an ambiguous backslash is seen.
+type stmtScanner struct {
+	ansi     lexerState
+	mysql    lexerState
+	diverged bool
+}
+
+func (s *stmtScanner) reset() {
+	*s = stmtScanner{}
+}
+
+func (s *stmtScanner) scanLine(line string) bool {
+	if s.diverged {
+		ansiEnded, _ := s.ansi.scanLine(line)
+		mysqlEnded, _ := s.mysql.scanLine(line)
+		return ansiEnded || mysqlEnded
 	}
-	return strings.HasSuffix(prev, ";")
+
+	prev := s.ansi
+	ansiEnded, sawBackslash := s.ansi.scanLine(line)
+	if !sawBackslash {
+		return ansiEnded
+	}
+
+	s.mysql = prev
+	s.mysql.backslashEscape = true
+	if s.mysql.state == scanSingleQuote {
+		s.mysql.singleBackslash = true
+	}
+	s.diverged = true
+	mysqlEnded, _ := s.mysql.scanLine(line)
+	return ansiEnded || mysqlEnded
+}
+
+type lexerState struct {
+	state           scanState
+	singleBackslash bool   // current single-quoted literal uses \ escapes (E'...' or MySQL mode)
+	backslashEscape bool   // dialect mode: treat \' / \" / \\ as escapes in plain quotes
+	lastNonSpace    byte   // last non-whitespace, non-comment byte seen in scanNormal
+	dollarTag       string // active PostgreSQL dollar-quote delimiter (e.g. "$$" or "$tag$")
+}
+
+func (l *lexerState) scanLine(line string) (endsSemi, sawBackslashEscape bool) {
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		switch l.state {
+		case scanSingleQuote:
+			idx := strings.IndexByte(line[i:], '\'')
+			if idx < 0 {
+				return false, sawBackslashEscape
+			}
+			q := i + idx
+			if countPrecedingBackslashes(line, i, q)%2 == 1 {
+				if l.singleBackslash {
+					i = q
+					continue
+				}
+				sawBackslashEscape = true
+			}
+			if q+1 < len(line) && line[q+1] == '\'' {
+				i = q + 1
+				continue
+			}
+			l.state = scanNormal
+			l.singleBackslash = false
+			l.lastNonSpace = '\''
+			i = q
+
+		case scanDoubleQuote:
+			idx := strings.IndexByte(line[i:], '"')
+			if idx < 0 {
+				return false, sawBackslashEscape
+			}
+			q := i + idx
+			if countPrecedingBackslashes(line, i, q)%2 == 1 {
+				if l.backslashEscape {
+					i = q
+					continue
+				}
+				sawBackslashEscape = true
+			}
+			if q+1 < len(line) && line[q+1] == '"' {
+				i = q + 1
+				continue
+			}
+			l.state = scanNormal
+			l.lastNonSpace = '"'
+			i = q
+
+		case scanBacktick:
+			idx := strings.IndexByte(line[i:], '`')
+			if idx < 0 {
+				return false, sawBackslashEscape
+			}
+			q := i + idx
+			if q+1 < len(line) && line[q+1] == '`' {
+				i = q + 1
+				continue
+			}
+			l.state = scanNormal
+			l.lastNonSpace = '`'
+			i = q
+
+		case scanDollarQuote:
+			idx := strings.Index(line[i:], l.dollarTag)
+			if idx < 0 {
+				return false, sawBackslashEscape
+			}
+			i += idx + len(l.dollarTag) - 1
+			l.state = scanNormal
+			l.dollarTag = ""
+			l.lastNonSpace = '$'
+
+		case scanBlockComment:
+			idx := strings.Index(line[i:], "*/")
+			if idx < 0 {
+				return false, sawBackslashEscape
+			}
+			i += idx + 1
+			l.state = scanNormal
+
+		case scanNormal:
+			switch c {
+			case ' ', '\t', '\n', '\r', '\f', '\v':
+				// ASCII whitespace; does not change lastNonSpace.
+			case '\'':
+				l.state = scanSingleQuote
+				l.singleBackslash = l.backslashEscape || isEscapeStringPrefix(line, i)
+				l.lastNonSpace = '\''
+			case '"':
+				l.state = scanDoubleQuote
+				l.lastNonSpace = '"'
+			case '`':
+				l.state = scanBacktick
+				l.lastNonSpace = '`'
+			case '$':
+				if i == 0 || !isIdentChar(line[i-1]) {
+					if tag, ok := parseDollarTag(line[i:]); ok {
+						l.state = scanDollarQuote
+						l.dollarTag = tag
+						l.lastNonSpace = '$'
+						i += len(tag) - 1
+						continue
+					}
+				}
+				l.lastNonSpace = '$'
+			case '-':
+				if i+1 < len(line) && line[i+1] == '-' {
+					// Line comment extends to end of line.
+					return l.lastNonSpace == ';', sawBackslashEscape
+				}
+				l.lastNonSpace = '-'
+			case '/':
+				if i+1 < len(line) && line[i+1] == '*' {
+					l.state = scanBlockComment
+					i++ // skip '*' so "/*/" does not immediately close the comment
+					continue
+				}
+				l.lastNonSpace = '/'
+			default:
+				if c >= utf8.RuneSelf {
+					r, size := utf8.DecodeRuneInString(line[i:])
+					if !unicode.IsSpace(r) {
+						l.lastNonSpace = c
+					}
+					i += size - 1
+					continue
+				}
+				l.lastNonSpace = c
+			}
+		}
+	}
+	return l.state == scanNormal && l.lastNonSpace == ';', sawBackslashEscape
+}
+
+func countPrecedingBackslashes(s string, minIdx, idx int) int {
+	n := 0
+	for j := idx - 1; j >= minIdx && s[j] == '\\'; j-- {
+		n++
+	}
+	return n
+}
+
+func isEscapeStringPrefix(line string, quoteIdx int) bool {
+	if quoteIdx == 0 {
+		return false
+	}
+	c := line[quoteIdx-1]
+	if c != 'E' && c != 'e' {
+		return false
+	}
+	return quoteIdx == 1 || !isIdentChar(line[quoteIdx-2])
+}
+
+func parseDollarTag(s string) (string, bool) {
+	if len(s) < 2 || s[0] != '$' {
+		return "", false
+	}
+	if s[1] == '$' {
+		return "$$", true
+	}
+	if !isDollarTagStart(s[1]) {
+		return "", false
+	}
+	for i := 2; i < len(s); i++ {
+		if s[i] == '$' {
+			return s[:i+1], true
+		}
+		if !isDollarTagCont(s[i]) {
+			return "", false
+		}
+	}
+	return "", false
+}
+
+func isDollarTagStart(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' || b >= utf8.RuneSelf
+}
+
+func isDollarTagCont(b byte) bool {
+	return isDollarTagStart(b) || (b >= '0' && b <= '9')
+}
+
+func isIdentChar(b byte) bool {
+	return isDollarTagCont(b) || b == '$'
 }
