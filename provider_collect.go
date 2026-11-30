@@ -128,14 +128,12 @@ func merge(sources *fileSources, registered map[int64]*Migration) ([]*Migration,
 	//
 	// This is almost always a user error.
 	var unregistered []string
+	goSourcePaths := make(map[int64]string, len(sources.goSources))
 	for _, s := range sources.goSources {
-		m, ok := registered[s.Version]
-		if !ok {
+		if _, ok := registered[s.Version]; !ok {
 			unregistered = append(unregistered, s.Path)
 		} else {
-			// Populate the source path for registered Go migrations that have a corresponding file
-			// on disk.
-			m.Source = s.Path
+			goSourcePaths[s.Version] = s.Path
 		}
 	}
 	if len(unregistered) > 0 {
@@ -148,9 +146,12 @@ func merge(sources *fileSources, registered map[int64]*Migration) ([]*Migration,
 	// wholesale as part of migrations. This allows users to build a custom binary that only embeds
 	// the SQL migration files.
 	for version, r := range registered {
+		fullpath := r.Source
+		if p, ok := goSourcePaths[version]; ok {
+			fullpath = p
+		}
 		// Ensure there are no duplicate versions.
 		if existing, ok := migrationLookup[version]; ok {
-			fullpath := r.Source
 			if fullpath == "" {
 				fullpath = "no source path"
 			}
@@ -160,8 +161,12 @@ func merge(sources *fileSources, registered map[int64]*Migration) ([]*Migration,
 				fullpath,
 			)
 		}
-		migrations = append(migrations, r)
-		migrationLookup[version] = r
+		// Copy the registered migration so each provider owns its own Source path without
+		// mutating shared global or caller-owned *Migration instances.
+		m := *r
+		m.Source = fullpath
+		migrations = append(migrations, &m)
+		migrationLookup[version] = &m
 	}
 	// Sort migrations by version in ascending order.
 	sort.Slice(migrations, func(i, j int) bool {

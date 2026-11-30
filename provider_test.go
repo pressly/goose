@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"io/fs"
 	"path/filepath"
+	"sync"
 	"testing"
 	"testing/fstest"
 
@@ -123,4 +124,125 @@ ALTER TABLE my_foo RENAME TO foo;
 func TestPartialErrorUnwrap(t *testing.T) {
 	err := &goose.PartialError{Err: goose.ErrNoCurrentVersion}
 	require.ErrorIs(t, err, goose.ErrNoCurrentVersion)
+}
+
+func TestProviderSharedGoMigrationIsolation(t *testing.T) {
+	t.Parallel()
+
+	t.Run("no_cross_provider_source_leak", func(t *testing.T) {
+		t.Parallel()
+		shared := goose.NewGoMigration(
+			2,
+			&goose.GoFunc{
+				RunTx: func(ctx context.Context, tx *sql.Tx) error {
+					_, err := tx.ExecContext(ctx, "CREATE TABLE go_items (id INTEGER PRIMARY KEY)")
+					return err
+				},
+			},
+			&goose.GoFunc{
+				RunTx: func(ctx context.Context, tx *sql.Tx) error {
+					_, err := tx.ExecContext(ctx, "DROP TABLE go_items")
+					return err
+				},
+			},
+		)
+
+		pWithFile, err := goose.NewProvider(
+			goose.DialectSQLite3,
+			newDB(t),
+			fstest.MapFS{
+				"00002_bar.go": {Data: []byte("package migrations")},
+			},
+			goose.WithDisableGlobalRegistry(true),
+			goose.WithGoMigrations(shared),
+		)
+		require.NoError(t, err)
+		require.Equal(t, []*goose.Source{newSource(goose.TypeGo, "00002_bar.go", 2)}, pWithFile.ListSources())
+		require.Empty(t, shared.Source)
+
+		pWithoutFile, err := goose.NewProvider(
+			goose.DialectSQLite3,
+			newDB(t),
+			nil,
+			goose.WithDisableGlobalRegistry(true),
+			goose.WithGoMigrations(shared),
+		)
+		require.NoError(t, err)
+		require.Equal(t, []*goose.Source{newSource(goose.TypeGo, "", 2)}, pWithoutFile.ListSources())
+
+		pAltFile, err := goose.NewProvider(
+			goose.DialectSQLite3,
+			newDB(t),
+			fstest.MapFS{
+				"00002_alt.go": {Data: []byte("package migrations")},
+			},
+			goose.WithDisableGlobalRegistry(true),
+			goose.WithGoMigrations(shared),
+		)
+		require.NoError(t, err)
+		require.Equal(t, []*goose.Source{newSource(goose.TypeGo, "00002_alt.go", 2)}, pAltFile.ListSources())
+		// Previous providers must retain their own source paths.
+		require.Equal(t, []*goose.Source{newSource(goose.TypeGo, "00002_bar.go", 2)}, pWithFile.ListSources())
+
+		ctx := context.Background()
+		results, err := pWithoutFile.Up(ctx)
+		require.NoError(t, err)
+		require.Len(t, results, 1)
+		require.Equal(t, newSource(goose.TypeGo, "", 2), results[0].Source)
+	})
+
+	t.Run("concurrent_new_provider", func(t *testing.T) {
+		t.Parallel()
+		shared := goose.NewGoMigration(2, nil, nil)
+
+		const workers = 9
+		dbs := make([]*sql.DB, workers)
+		for i := range workers {
+			dbs[i] = newDB(t)
+		}
+
+		var wg sync.WaitGroup
+		errs := make(chan error, workers)
+		for i := range workers {
+			wg.Add(1)
+			go func(idx int, db *sql.DB) {
+				defer wg.Done()
+				var fsys fs.FS
+				wantPath := ""
+				switch idx % 3 {
+				case 0:
+					wantPath = "00002_bar.go"
+					fsys = fstest.MapFS{
+						wantPath: {Data: []byte("package migrations")},
+					}
+				case 1:
+					wantPath = "00002_alt.go"
+					fsys = fstest.MapFS{
+						wantPath: {Data: []byte("package migrations")},
+					}
+				}
+				p, err := goose.NewProvider(
+					goose.DialectSQLite3,
+					db,
+					fsys,
+					goose.WithDisableGlobalRegistry(true),
+					goose.WithGoMigrations(shared),
+				)
+				if err != nil {
+					errs <- err
+					return
+				}
+				sources := p.ListSources()
+				if len(sources) != 1 || sources[0].Path != wantPath {
+					errs <- fs.ErrInvalid
+				}
+			}(i, dbs[i])
+		}
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			require.NoError(t, err)
+		}
+		require.Empty(t, shared.Source)
+	})
 }

@@ -284,6 +284,33 @@ func TestMerge(t *testing.T) {
 			assertMigration(t, migrations[3], newSource(TypeGo, "", 6))
 		})
 	})
+	t.Run("does_not_mutate_registered_migrations", func(t *testing.T) {
+		mapFS := fstest.MapFS{
+			"migrations/00001_foo.sql": sqlMapFile,
+			"migrations/00002_bar.go":  {Data: []byte(`package migrations`)},
+		}
+		fsys, err := fs.Sub(mapFS, "migrations")
+		require.NoError(t, err)
+		sources, err := collectFilesystemSources(fsys, false, nil, nil)
+		require.NoError(t, err)
+
+		reg := NewGoMigration(2, nil, nil)
+		require.Empty(t, reg.Source)
+
+		migrations, err := merge(sources, map[int64]*Migration{2: reg})
+		require.NoError(t, err)
+		require.Len(t, migrations, 2)
+		assertMigration(t, migrations[1], newSource(TypeGo, "00002_bar.go", 2))
+		require.Empty(t, reg.Source, "merge must not mutate caller-owned Migration.Source")
+
+		// Even when merge returns an error (duplicate SQL/Go version), registered migrations must remain unchanged.
+		_, err = merge(sources, map[int64]*Migration{
+			1: NewGoMigration(1, nil, nil),
+			2: reg,
+		})
+		require.Error(t, err)
+		require.Empty(t, reg.Source, "failed merge must not mutate caller-owned Migration.Source")
+	})
 }
 
 func assertMigration(t *testing.T, got *Migration, want Source) {
