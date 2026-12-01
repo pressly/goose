@@ -35,6 +35,9 @@ func TestSemicolons(t *testing.T) {
 		{line: "END -- comment", result: false},
 		{line: "END -- comment ;", result: false},
 		{line: "END \" ; \" -- comment", result: false},
+		{line: "END;-- comment", result: true},
+		{line: "END;--comment;", result: true},
+		{line: "END--;", result: false},
 		// Unicode whitespace separates words, the same as bufio.ScanWords.
 		{line: "END;\u00a0-- comment", result: true},
 		{line: "END\u3000; -- comment", result: true},

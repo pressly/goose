@@ -361,10 +361,13 @@ func cleanupStatement(input string) string {
 func endsWithSemicolon(line string) bool {
 	prev := ""
 	for word := range strings.FieldsSeq(line) {
-		if strings.HasPrefix(word, "--") {
+		before, _, found := strings.Cut(word, "--")
+		if before != "" {
+			prev = before
+		}
+		if found {
 			break
 		}
-		prev = word
 	}
 	return strings.HasSuffix(prev, ";")
 }
