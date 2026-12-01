@@ -37,6 +37,9 @@ func TestParsingGoMigrations(t *testing.T) {
 		{"upInlineDownNamed", upInlineDownNamed, false, false, true},
 		// Functions referenced through another package
 		{"upAndDownQualified", upAndDownQualified, false, false, true},
+		// AddNamedMigration variants take the filename as the first argument
+		{"upNamedDownNil", upNamedDownNil, false, true, true},
+		{"upNilDownNamedNoTx", upNilDownNamedNoTx, true, false, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -395,5 +398,26 @@ import (
 
 func init() {
 	goose.AddMigration(migrations.Up005, migrations.Down005)
+}`
+
+	upNamedDownNil = `package testgo
+
+import (
+	"runtime"
+
+	"github.com/pressly/goose/v3"
+)
+
+func init() {
+	_, filename, _, _ := runtime.Caller(0)
+	goose.AddNamedMigrationContext(filename, up006, nil)
+}`
+
+	upNilDownNamedNoTx = `package testgo
+
+import "github.com/pressly/goose/v3"
+
+func init() {
+	goose.AddNamedMigrationNoTx("00007_named.go", nil, down007)
 }`
 )

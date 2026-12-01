@@ -72,7 +72,11 @@ func parseInitFunc(fd *ast.FuncDecl) (*goMigration, error) {
 		if !ok || sel == nil {
 			continue
 		}
-		funcName := sel.Sel.Name
+		funcName := strings.Replace(sel.Sel.Name, "AddNamed", "Add", 1)
+		wantArgs := 2
+		if funcName != sel.Sel.Name {
+			wantArgs = 3
+		}
 		b := false
 		switch funcName {
 		case registerGoFuncName, registerGoFuncNameContext:
@@ -88,15 +92,16 @@ func parseInitFunc(fd *ast.FuncDecl) (*goMigration, error) {
 		}
 		gf.name = funcName
 
-		if len(call.Args) != 2 {
-			return nil, fmt.Errorf("registered goose functions have 2 arguments: got %d", len(call.Args))
+		if len(call.Args) != wantArgs {
+			return nil, fmt.Errorf("registered goose functions have %d arguments: got %d", wantArgs, len(call.Args))
 		}
+		args := call.Args[wantArgs-2:]
 		// The only thing we need to know about each argument is whether a
 		// migration function was supplied or not. Anything that is not the nil
 		// identifier counts as a function, which covers named functions,
 		// qualified names such as pkg.Up001 and inlined function literals.
-		gf.upFuncNil = isNilIdent(call.Args[0])
-		gf.downFuncNil = isNilIdent(call.Args[1])
+		gf.upFuncNil = isNilIdent(args[0])
+		gf.downFuncNil = isNilIdent(args[1])
 	}
 	// validation
 	switch gf.name {
