@@ -161,7 +161,7 @@ func main() {
 	driver, dbstring, command := args[0], args[1], args[2]
 	db, err := goose.OpenDBWithDriver(driver, normalizeDBString(driver, dbstring, *certfile, *sslcert, *sslkey))
 	if err != nil {
-		log.Fatalf("-dbstring=%q: %v", dbstring, err)
+		log.Fatalf("goose: failed to open database: %v", err)
 	}
 	defer func() {
 		if err := db.Close(); err != nil {
