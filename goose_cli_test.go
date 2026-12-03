@@ -104,6 +104,20 @@ func TestLiteBinary(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "goose run: no migration files found")
 	})
+	t.Run("open_error_does_not_print_dbstring", func(t *testing.T) {
+		t.Parallel()
+		// The dbstring often contains a password. It must not end up in the
+		// error output when the database cannot be opened.
+		for _, dbstring := range []string{
+			"postgres://app:secret@127.0.0.1:5432/db?sslmode=disable",
+			"host=127.0.0.1 user=app password=secret dbname=db",
+		} {
+			_, err := cli.run("postgress", dbstring, "status")
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "unknown dialect")
+			require.NotContains(t, err.Error(), "secret")
+		}
+	})
 	t.Run("create_and_fix", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
