@@ -86,7 +86,7 @@ func (ms Migrations) Last() (*Migration, error) {
 func (ms Migrations) versioned() (Migrations, error) {
 	var migrations Migrations
 
-	// assume that the user will never have more than 19700101000000 migrations
+	// Treat versions at or above 19700101000000 (the Unix epoch) as timestamps.
 	for _, m := range ms {
 		// parse version as timestamp
 		versionTime, err := time.Parse(timestampFormat, fmt.Sprintf("%d", m.Version))
@@ -103,7 +103,7 @@ func (ms Migrations) versioned() (Migrations, error) {
 func (ms Migrations) timestamped() (Migrations, error) {
 	var migrations Migrations
 
-	// assume that the user will never have more than 19700101000000 migrations
+	// Treat versions at or above 19700101000000 (the Unix epoch) as timestamps.
 	for _, m := range ms {
 		// parse version as timestamp
 		versionTime, err := time.Parse(timestampFormat, fmt.Sprintf("%d", m.Version))
