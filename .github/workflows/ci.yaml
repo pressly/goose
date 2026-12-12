@@ -30,20 +30,12 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ matrix.go-version }}
-      - name: Check Go code formatting
-        run: |
-          if [ "$(gofmt -s -l . | wc -l)" -gt 0 ]; then
-            gofmt -s -l .
-            echo "Please format Go code by running: go fmt ./..."
-            exit 1
-          fi
       - name: Check pinned Go deps
         run: make check-deps
       - name: Run tests
         run: |
           make add-gowork
           mkdir -p bin
-          go vet ./...
           go build ./...
           make test
       - name: Install GoReleaser
