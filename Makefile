@@ -1,160 +1,104 @@
-GO_TEST_FLAGS ?= -race -count=1 -v -timeout=5m -json
+# This Makefile must work with GNU Make 3.81, the version that macOS includes.
 
-# These are the default values for the test database. They can be overridden
-DB_USER ?= dbuser
-DB_PASSWORD ?= password1
-DB_NAME ?= testdb
-DB_POSTGRES_PORT ?= 5433
-DB_MYSQL_PORT ?= 3307
-DB_CLICKHOUSE_PORT ?= 9001
-DB_YDB_PORT ?= 2136
-DB_TURSO_PORT ?= 8080
-DB_STARROCKS_PORT ?= 9030
+.DEFAULT_GOAL := help
 
-list-build-tags:
-	@echo "Available build tags:"
-	@echo "$$(rg -o --trim 'no_[a-zA-Z0-9_]+' ./cmd/goose \
-		--no-line-number --no-filename | sort | uniq | \
-		xargs -n 4 | column -t | sed 's/^/  /')"
+GO_TEST_FLAGS ?= -race -count=1 -timeout=5m -json
 
-.PHONY: dist
-dist:
-	@mkdir -p ./bin
-	@rm -f ./bin/*
-	GOOS=darwin  GOARCH=amd64 go build -o ./bin/goose-darwin64       ./cmd/goose
-	GOOS=linux   GOARCH=amd64 go build -o ./bin/goose-linux64        ./cmd/goose
-	GOOS=linux   GOARCH=386   go build -o ./bin/goose-linux386       ./cmd/goose
-	GOOS=windows GOARCH=amd64 go build -o ./bin/goose-windows64.exe  ./cmd/goose
-	GOOS=windows GOARCH=386   go build -o ./bin/goose-windows386.exe ./cmd/goose
+# Pinned tool versions. go run builds each tool one time and then uses the build cache.
+# Keep GOLANGCI_LINT_VERSION in sync with .github/workflows/lint.yaml.
+TPARSE_VERSION ?= v0.20.0
+GOLANGCI_LINT_VERSION ?= v2.16.0
 
-.PHONY: clean
-clean:
-	@find . -type f -name '*.FAIL' -delete
+TPARSE = go run github.com/mfridman/tparse@$(TPARSE_VERSION)
+GOLANGCI_LINT = go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+
+# Test name pattern for test-integration, for example RUN=TestPostgres or RUN='TestMySQL|TestYDB'.
+RUN ?= .
+
+.PHONY: help
+help: ## Show this help
+	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+#
+# Tests
+#
+
+.PHONY: test
+test: ## Run unit tests
+	go test $(GO_TEST_FLAGS) ./... | $(TPARSE) --follow -sort=elapsed -trimpath=auto -all
+
+.PHONY: test-short
+test-short: ## Run unit tests in short mode
+	go test -short $(GO_TEST_FLAGS) ./... | $(TPARSE) --follow -sort=elapsed -trimpath=auto
+
+.PHONY: test-integration
+test-integration: add-gowork ## Run integration tests (needs Docker), filter with RUN=<pattern>
+	go test $(GO_TEST_FLAGS) -run='$(RUN)' ./internal/testing/integration/... |\
+		$(TPARSE) --follow -sort=elapsed -trimpath=auto -all
+
+.PHONY: coverage
+coverage: ## Run unit tests with coverage and open the report
+	go test $(GO_TEST_FLAGS) -coverprofile=coverage.out ./... | $(TPARSE) --follow -sort=elapsed -trimpath=auto
+	go tool cover -html=coverage.out
+
+.PHONY: coverage-lock
+coverage-lock: add-gowork ## Run lock tests with coverage (needs Docker) and open the report
+	go test -count=1 -coverpkg=./lock/internal/... -coverprofile=coverage.out \
+		./lock/internal/... ./internal/testing/integration/locking
+	@go tool cover -func=coverage.out | tail -1
+	go tool cover -html=coverage.out
+
+#
+# Lint and release
+#
 
 .PHONY: lint
-lint: tools
-	@golangci-lint run ./... --fix
+lint: ## Run golangci-lint
+	$(GOLANGCI_LINT) run ./...
 
-.PHONY: tools
-tools:
-	@go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
-	@go install github.com/mfridman/tparse@main
+.PHONY: lint-fix
+lint-fix: ## Run golangci-lint and apply fixes
+	$(GOLANGCI_LINT) run --fix ./...
 
-test-packages:
-	go test $(GO_TEST_FLAGS) $$(go list ./... | grep -v -e /bin -e /cmd -e /examples) |\
-		tparse --follow -sort=elapsed -trimpath=auto -all
+.PHONY: snapshot
+snapshot: add-gowork ## Build a release snapshot into dist/ (needs goreleaser v2)
+	goreleaser release --snapshot --skip=publish --fail-fast --clean
 
-test-packages-short:
-	go test -test.short $(GO_TEST_FLAGS) $$(go list ./... | grep -v -e /bin -e /cmd -e /examples) |\
-		tparse --follow -sort=elapsed
-
-coverage-short:
-	go test ./ -test.short $(GO_TEST_FLAGS) -cover -coverprofile=coverage.out | tparse --follow -sort=elapsed
-	go tool cover -html=coverage.out
-
-coverage:
-	go test ./ $(GO_TEST_FLAGS) -cover -coverprofile=coverage.out | tparse --follow -sort=elapsed
-	go tool cover -html=coverage.out
-
-test-lock-coverage:
-	go test ./internal/testing/integration/locking ./lock/internal/... -cover -coverpkg=./lock/internal/... -coverprofile=coverage.out
-	go tool cover -html=coverage.out -o coverage.html
-	@echo "Lock package coverage: $$(go tool cover -func=coverage.out | tail -1 | awk '{print $$3}')"
-	open coverage.html
+.PHONY: list-build-tags
+list-build-tags: ## List the build tags that remove database drivers
+	@echo "Available build tags:"
+	@grep -rhoE 'no_[a-zA-Z0-9_]+' ./cmd/goose | sort -u | xargs -n 4 | column -t | sed 's/^/  /'
 
 #
-# Integration-related targets
+# Dependencies and workspace
 #
-add-gowork:
-	@[ -f go.work ] || go work init
-	@[ -f go.work.sum ] || go work use -r .
 
-remove-gowork:
-	rm -rf go.work go.work.sum
-
-# Upgrade all Go deps to latest, keeping the pins in scripts/go-deps.sh.
 .PHONY: upgrade-deps
-upgrade-deps:
+upgrade-deps: ## Upgrade Go dependencies and keep the pins in scripts/go-deps.sh
 	@./scripts/go-deps.sh upgrade
 
 .PHONY: check-deps
-check-deps:
+check-deps: ## Check that pinned Go dependencies are at their pinned versions
 	@./scripts/go-deps.sh check
 
-test-postgres-long: add-gowork test-postgres
-	go test $(GO_TEST_FLAGS) ./internal/testing/integration -run='(TestPostgresProviderLocking|TestPostgresSessionLocker)' |\
-		tparse --follow -sort=elapsed
+.PHONY: add-gowork
+add-gowork: ## Create go.work with all modules in this repository
+	@[ -f go.work ] || go work init
+	@go work use -r .
 
-test-postgres: add-gowork
-	go test $(GO_TEST_FLAGS) ./internal/testing/integration -run="^TestPostgres$$" | tparse --follow -sort=elapsed
-
-test-spanner: add-gowork
-	go test $(GO_TEST_FLAGS) ./internal/testing/integration -run='TestSpanner' | tparse --follow -sort=elapsed
-
-test-clickhouse: add-gowork
-	go test $(GO_TEST_FLAGS) ./internal/testing/integration -run='(TestClickhouse|TestClickhouseRemote)' |\
-		tparse --follow -sort=elapsed
-
-test-mysql-long: add-gowork test-mysql
-	go test $(GO_TEST_FLAGS) ./internal/testing/integration/locking -run='TestMySQL' |\
-		tparse --follow -sort=elapsed
-
-test-mysql: add-gowork
-	go test $(GO_TEST_FLAGS) ./internal/testing/integration -run='TestMySQL' | tparse --follow -sort=elapsed
-
-test-turso: add-gowork
-	go test $(GO_TEST_FLAGS) ./internal/testing/integration -run='TestTurso' | tparse --follow -sort=elapsed
-
-test-ydb: add-gowork
-	go test $(GO_TEST_FLAGS) ./internal/testing/integration -run='TestYDB' | tparse --follow -sort=elapsed
-
-test-starrocks: add-gowork
-	go test $(GO_TEST_FLAGS) ./internal/testing/integration -run='TestStarrocks' | tparse --follow -sort=elapsed
-
-test-integration: add-gowork
-	go test $(GO_TEST_FLAGS) ./internal/testing/integration/... | tparse --follow -sort=elapsed -trimpath=auto -all
+.PHONY: remove-gowork
+remove-gowork: ## Remove go.work and go.work.sum
+	rm -f go.work go.work.sum
 
 #
-# Docker-related targets
+# Cleanup
 #
 
-docker-cleanup:
-	docker stop -t=0 $$(docker ps --filter="label=goose_test" -aq)
+.PHONY: clean
+clean: ## Remove .FAIL golden files, coverage files and dist/
+	@find . -type f -name '*.FAIL' -delete
+	rm -rf coverage.out coverage.html dist
 
-docker-postgres:
-	docker run --rm -d \
-		-e POSTGRES_USER=$(DB_USER) \
-		-e POSTGRES_PASSWORD=$(DB_PASSWORD) \
-		-e POSTGRES_DB=$(DB_NAME) \
-		-p $(DB_POSTGRES_PORT):5432 \
-		-l goose_test \
-		postgres:14-alpine -c log_statement=all
-	echo "postgres://$(DB_USER):$(DB_PASSWORD)@localhost:$(DB_POSTGRES_PORT)/$(DB_NAME)?sslmode=disable"
-
-docker-mysql:
-	docker run --rm -d \
-		-e MYSQL_ROOT_PASSWORD=rootpassword1 \
-		-e MYSQL_DATABASE=$(DB_NAME) \
-		-e MYSQL_USER=$(DB_USER) \
-		-e MYSQL_PASSWORD=$(DB_PASSWORD) \
-		-p $(DB_MYSQL_PORT):3306 \
-		-l goose_test \
-		mysql:8.0.31
-	echo "mysql://$(DB_USER):$(DB_PASSWORD)@localhost:$(DB_MYSQL_PORT)/$(DB_NAME)?parseTime=true"
-
-docker-clickhouse:
-	docker run --rm -d \
-		-e CLICKHOUSE_DB=$(DB_NAME) \
-		-e CLICKHOUSE_USER=$(DB_USER) \
-		-e CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1 \
-		-e CLICKHOUSE_PASSWORD=$(DB_PASSWORD) \
-		-p $(DB_CLICKHOUSE_PORT):9000/tcp \
-		-l goose_test \
-		clickhouse/clickhouse-server:23-alpine
-	echo "clickhouse://$(DB_USER):$(DB_PASSWORD)@localhost:$(DB_CLICKHOUSE_PORT)/$(DB_NAME)"
-
-docker-turso:
-	docker run --rm -d \
-		-p $(DB_TURSO_PORT):8080 \
-		-l goose_test \
-		ghcr.io/tursodatabase/libsql-server:v0.22.10
+.PHONY: docker-cleanup
+docker-cleanup: ## Remove test containers that the debug option keeps
+	@docker ps -aq --filter label=goose_test | xargs -r docker rm -f
