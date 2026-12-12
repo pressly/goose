@@ -24,6 +24,11 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "stable"
+          # Include internal/testing/go.sum so this job gets its own cache with the
+          # integration test dependencies, not the unit test cache.
+          cache-dependency-path: |
+            go.sum
+            internal/testing/go.sum
       - name: Run full integration tests
         run: |
           make test-integration
