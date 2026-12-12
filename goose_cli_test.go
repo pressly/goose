@@ -104,6 +104,26 @@ func TestLiteBinary(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "goose run: no migration files found")
 	})
+	t.Run("gh_issue_1203", func(t *testing.T) {
+		// https://github.com/pressly/goose/issues/1203
+		t.Parallel()
+		dir := t.TempDir()
+		for _, name := range []string{"00001_a.sql", "00001_b.sql", "00002_c.sql", "00002_d.sql"} {
+			err := os.WriteFile(filepath.Join(dir, name), []byte("-- +goose Up\nSELECT 1;\n"), 0644)
+			require.NoError(t, err)
+		}
+		_, err := cli.run("-dir="+dir, "validate")
+		require.ErrorContains(t, err, "exit status 1")
+		require.ErrorContains(t, err, "goose validate: found duplicate migration version 1")
+		require.ErrorContains(t, err, "found duplicate migration version 2")
+		for _, cmd := range []string{"status", "up"} {
+			_, err := cli.run("-dir="+dir, "sqlite3", filepath.Join(dir, "sql.db"), cmd)
+			require.ErrorContains(t, err, "exit status 1")
+			require.ErrorContains(t, err, "found duplicate migration version 1")
+			require.ErrorContains(t, err, "found duplicate migration version 2")
+			require.NotContains(t, err.Error(), "panic")
+		}
+	})
 	t.Run("create_and_fix", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()

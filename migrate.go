@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pressly/goose/v3/internal/gooseutil"
 	"go.uber.org/multierr"
 )
 
@@ -167,6 +168,12 @@ func collectMigrationsFS(
 	migrations = append(migrations, goMigrations...)
 	if len(migrations) == 0 {
 		return nil, ErrNoMigrationFiles
+	}
+	// Return an error for duplicate versions, because Migrations.Less panics on them.
+	if err := gooseutil.CheckDuplicateVersions(migrations, func(m *Migration) (int64, string) {
+		return m.Version, m.Source
+	}); err != nil {
+		return nil, err
 	}
 	return sortAndConnectMigrations(migrations), nil
 }
