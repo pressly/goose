@@ -21,6 +21,11 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "stable"
+          # Use a separate key, so this short job does not save the cache that
+          # the unit test job needs.
+          cache-dependency-path: |
+            go.sum
+            .golangci.yaml
       - run: make add-gowork
       - name: golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0

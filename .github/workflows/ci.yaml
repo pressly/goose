@@ -30,6 +30,11 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ matrix.go-version }}
+          # Each job has its own cache key, so each job can save its own build
+          # cache. The Makefile has the test flags, for example -race.
+          cache-dependency-path: |
+            go.sum
+            Makefile
       - name: Check pinned Go deps
         run: make check-deps
       - name: Run tests
@@ -38,13 +43,30 @@ jobs:
           mkdir -p bin
           go build ./...
           make test
+
+  snapshot:
+    name: GoReleaser dry run
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          # A separate cache keeps the cross-compiled builds for all release
+          # targets. Pull requests do not run this job, so they never restore it.
+          cache-dependency-path: |
+            go.sum
+            .goreleaser.yaml
       - name: Install GoReleaser
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.go-version == 'stable'
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           install-only: true
           distribution: goreleaser
           version: "~> v2"
-      - name: Gorelease dry-run
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.go-version == 'stable'
+      - name: GoReleaser dry run
         run: make snapshot
