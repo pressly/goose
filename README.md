@@ -63,7 +63,11 @@ docker run --rm \
   ghcr.io/pressly/goose:latest up
 ```
 
-Tags: `vX.Y.Z`, `vX.Y`, `vX`, and `latest`. To copy the binary into your own image:
+If you only use PostgreSQL, use `ghcr.io/pressly/goose:postgres` or pin an exact
+version with a `-postgres` suffix. The PostgreSQL image omits the other database
+drivers; the default image still includes all drivers.
+
+Default image tags: `vX.Y.Z`, `vX.Y`, `vX`, and `latest`. To copy the binary into your own image:
 
 ```dockerfile
 COPY --from=ghcr.io/pressly/goose:v3.30.2 /usr/local/bin/goose /usr/local/bin/goose

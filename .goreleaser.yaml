@@ -8,7 +8,8 @@ before:
   hooks:
     - go mod tidy
 builds:
-  - env:
+  - id: goose
+    env:
       - CGO_ENABLED=0
     binary: goose
     main: ./cmd/goose
@@ -24,8 +25,30 @@ builds:
       # https://goreleaser.com/customization/templates/#fnref:version-prefix
       - "-s -w -X main.version=v{{ .Version }}"
 
+  - id: goose-postgres
+    env:
+      - CGO_ENABLED=0
+    binary: goose
+    main: ./cmd/goose
+    goos:
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    tags:
+      - no_clickhouse
+      - no_libsql
+      - no_mssql
+      - no_mysql
+      - no_sqlite3
+      - no_vertica
+      - no_ydb
+    ldflags:
+      - "-s -w -X main.version=v{{ .Version }}"
+
 archives:
-  - formats:
+  - ids: [goose]
+    formats:
       - binary
     name_template: >-
       {{ .ProjectName }}_{{- tolower .Os }}_{{- if eq .Arch "amd64" }}x86_64{{- else }}{{ .Arch }}{{ end }}
@@ -36,7 +59,8 @@ snapshot:
 changelog:
   use: github-native
 dockers_v2:
-  - images:
+  - ids: [goose]
+    images:
       - ghcr.io/pressly/goose
     dockerfile: goreleaser.Dockerfile
     platforms:
@@ -48,7 +72,7 @@ dockers_v2:
       - "{{ if not .Prerelease }}v{{ .Major }}.{{ .Minor }}{{ end }}"
       - "{{ if not .Prerelease }}v{{ .Major }}{{ end }}"
       - "{{ if not .Prerelease }}latest{{ end }}"
-    labels:
+    labels: &image_labels
       org.opencontainers.image.title: goose
       org.opencontainers.image.description: "Database migration tool"
       org.opencontainers.image.source: https://github.com/pressly/goose
@@ -58,7 +82,22 @@ dockers_v2:
       org.opencontainers.image.revision: "{{ .FullCommit }}"
       org.opencontainers.image.created: "{{ .Date }}"
     # GHCR reads these from the image index of a multi-platform image.
-    annotations:
+    annotations: &image_annotations
       org.opencontainers.image.description: "Database migration tool"
       org.opencontainers.image.source: https://github.com/pressly/goose
       org.opencontainers.image.licenses: MIT
+  - id: goose-postgres
+    ids: [goose-postgres]
+    images:
+      - ghcr.io/pressly/goose
+    dockerfile: goreleaser.Dockerfile
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    tags:
+      - "{{ .Tag }}-postgres"
+      - "{{ if not .Prerelease }}v{{ .Major }}.{{ .Minor }}-postgres{{ end }}"
+      - "{{ if not .Prerelease }}v{{ .Major }}-postgres{{ end }}"
+      - "{{ if not .Prerelease }}postgres{{ end }}"
+    labels: *image_labels
+    annotations: *image_annotations
