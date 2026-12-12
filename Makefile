@@ -12,7 +12,7 @@ GOLANGCI_LINT_VERSION ?= v2.16.0
 TPARSE = go run github.com/mfridman/tparse@$(TPARSE_VERSION)
 GOLANGCI_LINT = go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 
-# Test name pattern for test-integration, for example RUN=TestPostgres or RUN='TestMySQL|TestYDB'.
+# Test name pattern for test-integration, for example RUN='^TestPostgres$' or RUN='TestMySQL|TestYDB'.
 RUN ?= .
 
 .PHONY: help
@@ -33,7 +33,7 @@ test-short: ## Run unit tests in short mode
 
 .PHONY: test-integration
 test-integration: add-gowork ## Run integration tests (needs Docker), filter with RUN=<pattern>
-	go test $(GO_TEST_FLAGS) -run='$(RUN)' ./internal/testing/integration/... |\
+	go test $(GO_TEST_FLAGS) -run='$(value RUN)' ./internal/testing/integration/... |\
 		$(TPARSE) --follow -sort=elapsed -trimpath=auto -all
 
 .PHONY: coverage
