@@ -32,11 +32,17 @@ type Stats struct {
 // GatherStats returns the migration file stats.
 func GatherStats(fw FileWalker, debug bool) ([]*Stats, error) {
 	var stats []*Stats
+	versions := make(map[int64]string)
 	err := fw.Walk(func(filename string, r io.Reader) error {
 		version, err := goose.NumericComponent(filename)
 		if err != nil {
 			return fmt.Errorf("failed to get version from file %q: %w", filename, err)
 		}
+		if previous, ok := versions[version]; ok {
+			return fmt.Errorf("duplicate migration version %d in %q and %q", version, previous, filename)
+		}
+		versions[version] = filename
+
 		var up, down int
 		var tx bool
 		switch filepath.Ext(filename) {

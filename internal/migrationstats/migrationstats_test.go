@@ -50,6 +50,33 @@ func TestParsingGoMigrations(t *testing.T) {
 	}
 }
 
+func TestGatherStatsDuplicateVersions(t *testing.T) {
+	t.Parallel()
+
+	const sql = "-- +goose Up\nSELECT 1;\n"
+	for _, tc := range []struct {
+		name, content string
+	}{
+		{"00001_b.sql", sql},
+		{"1_b.go", upAndDown},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			first := filepath.Join(dir, "00001_a.sql")
+			second := filepath.Join(dir, "00002_a.sql")
+			duplicate := filepath.Join(dir, tc.name)
+			require.NoError(t, os.WriteFile(first, []byte(sql), 0o644))
+			require.NoError(t, os.WriteFile(second, []byte(sql), 0o644))
+			require.NoError(t, os.WriteFile(duplicate, []byte(tc.content), 0o644))
+
+			_, err := GatherStats(NewFileWalker(first, second, duplicate), false)
+			require.ErrorContains(t, err, "duplicate migration version 1")
+			require.ErrorContains(t, err, filepath.Base(first))
+			require.ErrorContains(t, err, tc.name)
+		})
+	}
+}
+
 func TestGoMigrationStatsInline(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
