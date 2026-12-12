@@ -513,6 +513,34 @@ CREATE TABLE post (
 	require.Contains(t, err.Error(), "variable substitution failed: $SOME_UNSET_VAR: required env var not set:")
 }
 
+func TestEnvsubIgnoresOppositeDirection(t *testing.T) {
+	t.Parallel()
+
+	// A required variable that only appears in the direction not being
+	// parsed must not fail the parse: those statements are discarded.
+	up := `
+-- +goose ENVSUB ON
+-- +goose Up
+CREATE TABLE post (id int);
+-- +goose Down
+DROP TABLE ${GOOSE_UNSET_FOR_TEST?required env var not set};
+`
+	stmts, _, err := ParseSQLMigration(strings.NewReader(up), DirectionUp, debug)
+	require.NoError(t, err)
+	require.Equal(t, []string{"CREATE TABLE post (id int);"}, stmts)
+
+	down := `
+-- +goose ENVSUB ON
+-- +goose Up
+CREATE TABLE ${GOOSE_UNSET_FOR_TEST?required env var not set} (id int);
+-- +goose Down
+DROP TABLE post;
+`
+	stmts, _, err = ParseSQLMigration(strings.NewReader(down), DirectionDown, debug)
+	require.NoError(t, err)
+	require.Equal(t, []string{"DROP TABLE post;"}, stmts)
+}
+
 func TestEnvsubPositionalParameter(t *testing.T) {
 	t.Setenv("GOOSE_ENV_NAME", "foo")
 
