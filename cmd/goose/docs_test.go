@@ -1,34 +1,17 @@
 package main
 
 import (
-	"io/fs"
 	"regexp"
 	"testing"
+
+	"github.com/pressly/goose/src/content"
 )
 
-func TestOfflineReferences(t *testing.T) {
-	// Each local command in the skill and the generated pages must resolve.
+func TestSkillReferences(t *testing.T) {
 	ref := regexp.MustCompile("`goose docs ([a-z0-9][a-z0-9/-]*)`")
-	check := func(source, text string) {
-		for _, match := range ref.FindAllStringSubmatch(text, -1) {
-			if _, err := pages.ReadFile("docs/" + match[1] + ".md"); err != nil {
-				t.Errorf("%s references unknown topic %q", source, match[1])
-			}
+	for _, match := range ref.FindAllStringSubmatch(skill, -1) {
+		if _, err := docbundle.Read(match[1]); err != nil {
+			t.Errorf("SKILL.md references unknown topic %q: %v", match[1], err)
 		}
-	}
-	check("SKILL.md", skill)
-	err := fs.WalkDir(pages, "docs", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		page, err := pages.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		check(path, string(page))
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 }

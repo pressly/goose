@@ -210,11 +210,10 @@ For agents that discover project skills, run `goose skill install` from the proj
 It creates `.agents/skills/goose-migrations/SKILL.md` and refuses to overwrite an existing file.
 After a Goose upgrade, compare the installed copy with `goose skill` before you update it.
 
-To refresh the embedded pages, run `npm run build` in the separate `docs` worktree.
-Run `make sync-docs` here. It reads `../goose-docs/dist/cli-docs.json`.
-Set `DOCS_DIST` to the build directory if you use a different path.
-This replaces the generated Markdown in `cmd/goose/docs`. Review the changes before you commit them.
-Normal Go builds use the checked-in pages.
+The CLI uses the `github.com/pressly/goose/src/content` module from the `docs` branch.
+To update the embedded pages, run `go get github.com/pressly/goose/src/content@docs` from the Go module root.
+Review the new revision and commit the changes to `go.mod` and `go.sum`.
+Go builds need no website build.
 
 ## create
 

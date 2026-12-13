@@ -1,16 +1,15 @@
 package main
 
 import (
-	"embed"
+	_ "embed"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"strings"
-)
 
-//go:embed docs
-var pages embed.FS
+	"github.com/pressly/goose/src/content"
+)
 
 //go:embed goose-migrations/SKILL.md
 var skill string
@@ -33,27 +32,29 @@ func printDocs(args []string, all bool) error {
 			return errors.New(usage)
 		}
 	case len(args) == 1:
-		page, err := pages.ReadFile("docs/" + args[0] + ".md")
-		if err != nil {
+		page, err := docbundle.Read(args[0])
+		if errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("unknown topic %q. Run 'goose docs' to list topics", args[0])
 		}
-		_, err = os.Stdout.Write(page)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Print(page)
 		return err
 	default:
 		return errors.New(usage)
 	}
 
+	topics, err := docbundle.Topics()
+	if err != nil {
+		return err
+	}
 	found := false
-	err := fs.WalkDir(pages, "docs", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".md") {
-			return err
-		}
-		data, err := pages.ReadFile(path)
+	for _, topic := range topics {
+		page, err := docbundle.Read(topic)
 		if err != nil {
 			return err
 		}
-		topic := strings.TrimSuffix(strings.TrimPrefix(path, "docs/"), ".md")
-		page := string(data)
 		switch {
 		case all:
 			_, err = fmt.Printf("<!-- goose docs %s -->\n\n%s\n", topic, page)
@@ -69,10 +70,9 @@ func printDocs(args []string, all bool) error {
 			title, _, _ := strings.Cut(page, "\n")
 			_, err = fmt.Printf("%-34s %s\n", topic, strings.TrimPrefix(title, "# "))
 		}
-		return err
-	})
-	if err != nil {
-		return err
+		if err != nil {
+			return err
+		}
 	}
 	if query != "" && !found {
 		return fmt.Errorf("no matches for %q. Run 'goose docs' to list topics", query)

@@ -64,12 +64,6 @@ lint-fix: ## Run golangci-lint and apply fixes
 snapshot: add-gowork ## Build a release snapshot into dist/ (needs goreleaser v2)
 	goreleaser release --snapshot --skip=publish --fail-fast --clean
 
-DOCS_DIST ?= ../goose-docs/dist
-
-.PHONY: sync-docs
-sync-docs: ## Update the offline CLI docs from the local docs build
-	./scripts/sync-docs.sh "$(DOCS_DIST)"
-
 .PHONY: list-build-tags
 list-build-tags: ## List the build tags that remove database drivers
 	@echo "Available build tags:"
