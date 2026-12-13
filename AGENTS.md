@@ -1,7 +1,7 @@
 # AGENTS.md
 
-This is the `docs` branch of pressly/goose. It is an orphan branch: it has no Go code and does not
-share history with `main`. It holds only the documentation site at https://pressly.github.io/goose/.
+This is the `docs` branch of pressly/goose. It has a separate history from `main`.
+It contains the documentation site and the Go module that supplies the CLI with the same pages.
 
 ## Stack
 
@@ -48,6 +48,12 @@ The build also writes a Markdown version of the docs. `src/lib/markdown.ts` hold
 - Give each page a `description` in its frontmatter. `llms.txt` shows it.
 - Keep pages in plain Markdown (`.md`). The Markdown output reads the source file, so components
   in `.mdx` files would not be converted.
+
+## Offline CLI documentation
+
+The Go module in `src/content` embeds the Markdown files in `docs` and its direct subdirectories.
+Keep blog posts in year directories. Run `go test ./...` in `src/content` after edits.
+If you add new site syntax, check its offline rendering in `bundle.go`.
 
 ## Content
 

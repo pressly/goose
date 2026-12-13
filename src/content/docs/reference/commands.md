@@ -11,7 +11,7 @@ goose [flags] DRIVER DBSTRING COMMAND
 - `DBSTRING` is the connection string for that database.
 - The examples put [flags](#flags) before the driver or command.
 
-The examples use three migration files and these
+The database examples use three migration files and these
 [environment variables](/goose/reference/environment-variables/).
 
 ```shell
@@ -40,6 +40,8 @@ goose status
 | [`fix`](#fix) | Rename timestamp versions to sequential versions. |
 | [`validate`](#validate) | Check the migration files without a database. |
 | [`env`](#env) | Print the goose environment variables. |
+| [`docs`](#docs) | List, read, or search the offline documentation. |
+| [`skill`](#skill) | Print or install the migration skill for coding agents. |
 
 The exit code is `0` when a command succeeds and `1` when it fails.
 
@@ -269,6 +271,42 @@ GOOSE_TABLE=""
 NO_COLOR="false"
 ```
 
+## Offline help
+
+These commands use the files in the installed binary. They skip the environment file and need no network or database connection.
+Run `goose -h` to check whether your binary includes them.
+
+### docs
+
+Run `goose docs` to list topics. Use the topic name from the first column to read a page in Markdown.
+
+```shell
+goose docs
+goose docs migrations/sql
+```
+
+Search for a phrase across all pages. The search ignores case and prints the first matching line from each page.
+
+```shell
+goose docs search "concurrent index"
+```
+
+Use `goose docs -all` to print every page. An unknown topic or a search with no matches returns exit code `1`.
+
+### skill
+
+Run `goose skill` to print the migration skill in Markdown. This command writes no files.
+
+To install the skill, run this command from the project root.
+
+```shell
+goose skill install
+```
+
+Goose creates `.agents/skills/goose-migrations/SKILL.md` under the current directory.
+If the file exists, the command exits with code `1` and leaves the file unchanged.
+See [AI agents and LLMs](/goose/guides/ai-agents/) for setup and updates.
+
 ## Flags
 
 The CLI accepts flags before or after the command.
@@ -289,6 +327,7 @@ The CLI accepts flags before or after the command.
 | `-ssl-key string` | The path to the SSL key in PEM format. MySQL only. |
 | `-version` | Print the version of goose. |
 | `-h` | Print the help text. |
+| `-all` | Print all offline pages with `goose docs`. |
 
 ### Run migrations without versions
 
