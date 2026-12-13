@@ -151,6 +151,38 @@ func TestCommentsMentioningAnnotations(t *testing.T) {
 	}
 }
 
+// TestAnnotationNearMisses checks that lines which look like a mistyped annotation are still
+// read as annotations. If they were ordinary comments, the Down statements would silently
+// become part of the Up migration.
+func TestAnnotationNearMisses(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		up   string
+		down string
+	}{
+		{name: "three dashes", up: "-- +goose Up", down: "--- +goose Down"},
+		{name: "four dashes", up: "---- +goose Up", down: "-- +goose Down"},
+		{name: "spaced dashes", up: "-- +goose Up", down: "-- - +goose Down"},
+		{name: "trailing dashes", up: "-- +goose Up --", down: "-- +goose Down --"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			sql := tt.up + "\nSELECT 1;\n" + tt.down + "\nSELECT 2;\n"
+			for direction, want := range map[Direction]string{
+				DirectionUp:   "SELECT 1;",
+				DirectionDown: "SELECT 2;",
+			} {
+				stmts, _, err := ParseSQLMigration(strings.NewReader(sql), direction, debug)
+				require.NoError(t, err, direction.String())
+				require.Equal(t, []string{want}, stmts, direction.String())
+			}
+		})
+	}
+}
+
 func TestInvalidUp(t *testing.T) {
 	t.Parallel()
 
@@ -656,6 +688,26 @@ func Test_extractAnnotation(t *testing.T) {
 			name:    "multiple +goose annotations - error",
 			input:   "-- +goose +goose Up",
 			want:    "",
+			wantErr: true,
+		},
+		{
+			name:  "extra dashes",
+			input: "--- +goose Down",
+			want:  annotationDown,
+		},
+		{
+			name:  "trailing dashes",
+			input: "-- +goose Down --",
+			want:  annotationDown,
+		},
+		{
+			name:    "trailing comment - error",
+			input:   "-- +goose Down -- drop the table",
+			wantErr: true,
+		},
+		{
+			name:    "marker not at start - error",
+			input:   "-- See +goose Up below.",
 			wantErr: true,
 		},
 	}

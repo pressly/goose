@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"strings"
+	"unicode"
 
 	"github.com/mfridman/interpolate"
 )
@@ -116,7 +117,7 @@ func ParseSQLMigration(r io.Reader, direction Direction, debug bool) (stmts []st
 
 		// Check for annotations.
 		// All annotations must be in format: "-- +goose [annotation]"
-		if comment, ok := strings.CutPrefix(strings.TrimSpace(line), "--"); ok && strings.HasPrefix(strings.TrimSpace(comment), "+goose") {
+		if _, ok := cutAnnotation(line); ok {
 			var cmd annotation
 
 			cmd, err = extractAnnotation(line)
@@ -304,6 +305,25 @@ var (
 	errInvalidAnnotation = errors.New("invalid annotation")
 )
 
+const annotationMarker = "+goose"
+
+// cutAnnotation reports whether line is an annotation comment and returns the text after the
+// "+goose" marker. A line is an annotation comment when it starts with "--" and the first text
+// after the dashes and whitespace is the marker. A comment that only mentions the
+// marker later, such as "-- See +goose Up below.", is an ordinary comment.
+//
+// All dashes are skipped, not only the first two, so that a typo such as "--- +goose Down" is
+// still an annotation and does not silently become part of the previous section.
+func cutAnnotation(line string) (string, bool) {
+	s := strings.TrimSpace(line)
+	if !strings.HasPrefix(s, "--") {
+		return "", false
+	}
+	s = strings.TrimLeftFunc(s, func(r rune) bool { return r == '-' || unicode.IsSpace(r) })
+	rest, ok := strings.CutPrefix(s, annotationMarker)
+	return rest, ok
+}
+
 // extractAnnotation extracts the annotation from the line.
 // All annotations must be in format: "-- +goose [annotation]"
 // Allowed annotations: Up, Down, StatementBegin, StatementEnd, NO TRANSACTION, ENVSUB ON, ENVSUB OFF
@@ -313,14 +333,16 @@ func extractAnnotation(line string) (annotation, error) {
 		return "", fmt.Errorf("%q contains leading whitespace: %w", line, errInvalidAnnotation)
 	}
 
-	// Extract the annotation from the line, by removing the leading "--"
-	cmd := strings.ReplaceAll(line, "--", "")
+	cmd, ok := cutAnnotation(line)
+	if !ok {
+		return "", fmt.Errorf("%q is not a '-- +goose' annotation: %w", line, errInvalidAnnotation)
+	}
 
-	// Extract the annotation from the line, by removing the leading "+goose"
-	cmd = strings.Replace(cmd, "+goose", "", 1)
+	// Remove any other "--", as earlier versions did, so that "-- +goose Up --" stays valid.
+	cmd = strings.ReplaceAll(cmd, "--", "")
 
-	if strings.Contains(cmd, "+goose") {
-		return "", fmt.Errorf("%q contains multiple '+goose' annotations: %w", cmd, errInvalidAnnotation)
+	if strings.Contains(cmd, annotationMarker) {
+		return "", fmt.Errorf("%q contains multiple '+goose' annotations: %w", line, errInvalidAnnotation)
 	}
 
 	// Remove leading and trailing whitespace from the annotation command.
