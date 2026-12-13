@@ -1,0 +1,144 @@
+---
+// Marker page frame. There is no top bar on wide screens: the brand, the search, and the
+// navigation are all in the sidebar. On narrow screens the head becomes a top bar and the
+// navigation opens as a popover.
+import { Image } from 'astro:assets';
+import Search from 'virtual:starlight/components/Search';
+import logo from '../assets/goose_logo_cropped.png';
+
+const { hasSidebar, entry } = Astro.locals.starlightRoute;
+const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+// Elements with the same `data-astro-transition-persist` value stay in the page during
+// client-side navigation. The blog has a different sidebar, so only the docs sidebar stays.
+const inBlog = Astro.url.pathname.startsWith(`${home}blog/`);
+const keepHead = hasSidebar ? 'mk-head' : 'mk-head-bare';
+const keepNav = inBlog ? undefined : 'mk-nav';
+---
+
+<div class="mk-page" data-steps={entry.data.steps ? '' : undefined}>
+	<header class="mk-head" data-astro-transition-persist={keepHead}>
+		<div class="mk-head-row">
+			<a class="mk-brand" href={home}>
+				<Image src={logo} alt="" width={136} height={136} loading="eager" />
+				<span>goose</span>
+			</a>
+			{
+				hasSidebar && (
+					<button
+						class="mk-toggle"
+						type="button"
+						aria-controls="mk-nav"
+						aria-expanded="true"
+						aria-label="Hide navigation"
+						title="Hide navigation"
+					>
+						<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+							<rect x="3" y="4" width="18" height="16" rx="3" />
+							<path d="M9.5 4v16" />
+						</svg>
+					</button>
+				)
+			}
+		</div>
+		<Search />
+		{
+			hasSidebar && (
+				<button class="mk-menu" type="button" popovertarget="mk-nav">
+					Menu
+				</button>
+			)
+		}
+	</header>
+	{
+		hasSidebar && (
+			<nav
+				id="mk-nav"
+				class="mk-nav"
+				aria-label="Docs"
+				popover="auto"
+				data-astro-transition-persist={keepNav}
+			>
+				<slot name="sidebar" />
+			</nav>
+		)
+	}
+	<div class="mk-main"><slot /></div>
+</div>
+
+<script>
+	// This script runs one time. The page content changes without a page load (see Head.astro),
+	// so each function finds its elements again and does not keep a reference to them.
+	const root = document.documentElement;
+	const wide = matchMedia('(min-width: 60rem)');
+	const getNav = () => document.getElementById('mk-nav');
+
+	// The popover attribute is only needed for the narrow-screen menu.
+	function syncPopover() {
+		const nav = getNav();
+		if (nav) nav.popover = wide.matches ? null : 'auto';
+	}
+	wide.addEventListener('change', syncPopover);
+
+	// Wide screens: the toggle hides and shows the sidebar. The choice is kept in localStorage.
+	// ThemeProvider.astro applies a stored "closed" state before the first paint.
+	function show(closed: boolean) {
+		root.dataset.nav = closed ? 'closed' : 'open';
+		const toggle = document.querySelector<HTMLButtonElement>('.mk-toggle');
+		const label = closed ? 'Show navigation' : 'Hide navigation';
+		toggle?.setAttribute('aria-expanded', String(!closed));
+		toggle?.setAttribute('aria-label', label);
+		toggle?.setAttribute('title', label);
+	}
+	document.addEventListener('click', (event) => {
+		if (!(event.target instanceof Element) || !event.target.closest('.mk-toggle')) return;
+		const closed = root.dataset.nav !== 'closed';
+		try {
+			localStorage.setItem('mk-nav', closed ? 'closed' : 'open');
+		} catch {
+			// Storage can be blocked. The toggle still works for this page.
+		}
+		show(closed);
+	});
+
+	// The docs sidebar stays in the page during navigation, so the server does not mark the
+	// current link. Mark it here, and scroll the sidebar only if the link is out of view.
+	function markCurrent() {
+		const nav = getNav();
+		if (!nav || !nav.hasAttribute('data-astro-transition-persist')) return;
+		let current: HTMLAnchorElement | undefined;
+		for (const link of nav.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+			if (link.origin === location.origin && link.pathname === location.pathname) {
+				link.setAttribute('aria-current', 'page');
+				current = link;
+			} else {
+				link.removeAttribute('aria-current');
+			}
+		}
+		if (!current) return;
+		const box = nav.getBoundingClientRect();
+		const item = current.getBoundingClientRect();
+		if (item.top < box.top + 8) nav.scrollTop -= box.top + 8 - item.top;
+		else if (item.bottom > box.bottom - 8) nav.scrollTop += item.bottom - box.bottom + 8;
+	}
+
+	// Keep the scroll position of the sidebar when the page content changes.
+	let navScroll = 0;
+	document.addEventListener('astro:before-swap', () => {
+		navScroll = getNav()?.scrollTop ?? 0;
+	});
+	document.addEventListener('astro:after-swap', () => {
+		const nav = getNav();
+		if (!nav) return;
+		if (nav.hasAttribute('data-astro-transition-persist')) nav.scrollTop = navScroll;
+		// Narrow screens: close the menu after a click on a link.
+		if (nav.matches(':popover-open')) nav.hidePopover();
+	});
+
+	// This event occurs on the first load and after each navigation.
+	document.addEventListener('astro:page-load', () => {
+		syncPopover();
+		show(root.dataset.nav === 'closed');
+		markCurrent();
+	});
+</script>

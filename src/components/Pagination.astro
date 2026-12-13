@@ -1,0 +1,22 @@
+---
+const { prev, next } = Astro.locals.starlightRoute.pagination;
+---
+
+{
+	(prev || next) && (
+		<nav class="mk-pager" aria-label="More pages">
+			{prev && (
+				<a href={prev.href} rel="prev">
+					<span>Previous</span>
+					<strong>{prev.label}</strong>
+				</a>
+			)}
+			{next && (
+				<a href={next.href} rel="next">
+					<span>Next</span>
+					<strong>{next.label}</strong>
+				</a>
+			)}
+		</nav>
+	)
+}

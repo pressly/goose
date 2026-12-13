@@ -1,0 +1,20 @@
+{
+  "name": "goose-docs",
+  "type": "module",
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.3",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource/dm-mono": "^5.3.1",
+    "astro": "^7.3.6",
+    "sharp": "^0.35.3",
+    "starlight-blog": "^0.31.1"
+  }
+}

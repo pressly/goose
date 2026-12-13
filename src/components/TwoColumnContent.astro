@@ -1,0 +1,9 @@
+---
+// Content column on the left, "On this page" card on the right.
+const { toc } = Astro.locals.starlightRoute;
+---
+
+<div class="mk-cols">
+	<div class="mk-content"><slot /></div>
+	{toc && <slot name="right-sidebar" />}
+</div>

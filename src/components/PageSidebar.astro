@@ -1,0 +1,58 @@
+---
+// "On this page" card. It reads like `goose status`: the dot of each section fills when you
+// scroll past it, so sections above are applied and sections below are pending.
+const { toc } = Astro.locals.starlightRoute;
+const items = (toc?.items ?? []).filter((item) => item.slug !== '_top');
+---
+
+{
+	items.length > 1 && (
+		<nav class="mk-toc" aria-label="On this page">
+			<h2>On this page</h2>
+			<ol>
+				{items.map((item) => (
+					<li data-toc={item.slug}>
+						<a href={`#${item.slug}`}>{item.text}</a>
+					</li>
+				))}
+			</ol>
+		</nav>
+	)
+}
+
+<script>
+	// This script runs one time. The `astro:page-load` event occurs on the first load and after
+	// each client-side navigation, so the lists are read again for each page.
+	let items: HTMLElement[] = [];
+	let heads: (HTMLElement | null)[] = [];
+	let queued = false;
+
+	function mark() {
+		queued = false;
+		let now = -1;
+		heads.forEach((h, i) => {
+			if (h && h.getBoundingClientRect().top < innerHeight * 0.4) now = i;
+		});
+		items.forEach((li, i) => {
+			li.classList.toggle('done', i < now);
+			li.classList.toggle('now', i === now);
+		});
+	}
+
+	addEventListener(
+		'scroll',
+		() => {
+			if (!queued && items.length > 0) {
+				queued = true;
+				requestAnimationFrame(mark);
+			}
+		},
+		{ passive: true }
+	);
+
+	document.addEventListener('astro:page-load', () => {
+		items = [...document.querySelectorAll<HTMLElement>('.mk-toc li[data-toc]')];
+		heads = items.map((li) => document.getElementById(li.dataset.toc!));
+		mark();
+	});
+</script>

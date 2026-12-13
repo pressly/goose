@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en" data-theme="ledger">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>goose docs: design directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=DM+Mono:wght@400;500&family=Hanken+Grotesk:wght@400;600&family=Martian+Mono:wdth,wght@75..112.5,400..700&display=swap" rel="stylesheet">
+<style>
+/* ---------- shared reset and structure ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 96px; }
+body { margin: 0; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+a { color: inherit; }
+ul, ol { list-style: none; margin: 0; padding: 0; }
+h1, h2, h3, p, pre { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.side { position: fixed; inset: 0 auto 0 0; overflow-y: auto; }
+.brand { display: flex; align-items: center; text-decoration: none; }
+.search { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left; }
+.toc { position: fixed; right: 0; }
+.top { display: none; }
+pre { overflow-x: auto; tab-size: 4; }
+.file-name { display: block; }
+.doc h2 { counter-increment: step; }
+.doc { counter-reset: step; }
+
+/* ---------- theme switcher (not part of any design) ---------- */
+.switch { position: fixed; z-index: 50; left: 50%; bottom: 18px; transform: translateX(-50%);
+  display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: #111; box-shadow: 0 6px 24px rgb(0 0 0 / .3);
+  font: 500 13px/1 system-ui, sans-serif; }
+.switch button { border: 0; background: transparent; color: #bbb; padding: 9px 14px; border-radius: 999px; white-space: nowrap; }
+.switch button[aria-pressed="true"] { background: #fff; color: #111; }
+
+/* =====================================================================
+   1. LEDGER: quiet and exact. No top bar. The sidebar is the product.
+   ===================================================================== */
+[data-theme="ledger"] {
+  --paper: #ffffff; --wash: #f5f5f9; --ink: #1a0033; --slate: #5d5770; --rule: #e3e1ec;
+  --sky: #08c8f0; --link: #08708f; --focus: #08708f;
+  --sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+}
+[data-theme="ledger"] body { background: var(--paper); color: var(--ink); font: 400 17px/1.6 var(--sans); }
+[data-theme="ledger"] .side { width: 292px; background: var(--wash); border-right: 1px solid var(--rule); padding: 28px 22px 96px; }
+[data-theme="ledger"] .brand { gap: 10px; }
+[data-theme="ledger"] .brand img { width: 38px; height: 38px; }
+[data-theme="ledger"] .brand .name { font-size: 21px; font-weight: 700; letter-spacing: -0.01em; }
+[data-theme="ledger"] .brand .ver { margin-left: auto; font: 400 12.5px var(--mono); color: var(--slate); }
+[data-theme="ledger"] .search { margin-top: 22px; padding: 9px 12px; background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; color: var(--slate); font-size: 15px; }
+[data-theme="ledger"] .search kbd { font: 400 12px var(--mono); border: 1px solid var(--rule); border-radius: 4px; padding: 1px 6px; }
+[data-theme="ledger"] .group h2 { margin: 28px 0 8px; font-size: 14px; font-weight: 700; }
+[data-theme="ledger"] .group ul { border-left: 1px solid var(--rule); }
+[data-theme="ledger"] .group a { display: block; margin-left: -1px; padding: 5px 0 5px 14px; border-left: 2px solid transparent; font-size: 15px; line-height: 1.35; color: var(--slate); text-decoration: none; }
+[data-theme="ledger"] .group a:hover { color: var(--ink); }
+[data-theme="ledger"] .group a[aria-current] { color: var(--ink); font-weight: 600; border-left-color: var(--ink); }
+[data-theme="ledger"] .side-foot { margin-top: 32px; padding-top: 18px; border-top: 1px solid var(--rule); display: flex; gap: 18px; font-size: 14px; color: var(--slate); }
+[data-theme="ledger"] .side-foot a { text-decoration: none; }
+[data-theme="ledger"] main { margin-left: 292px; margin-right: 260px; padding: 76px 72px 160px; }
+[data-theme="ledger"] .doc { max-width: 43rem; }
+[data-theme="ledger"] .crumb { font-size: 14.5px; color: var(--slate); margin-bottom: 14px; }
+[data-theme="ledger"] h1 { font-size: 46px; line-height: 1.08; font-weight: 700; letter-spacing: -0.025em; }
+[data-theme="ledger"] .lead { margin-top: 18px; font-size: 20.5px; line-height: 1.5; color: var(--slate); max-width: 36rem; }
+[data-theme="ledger"] .doc h2 { position: relative; margin: 64px 0 14px; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; }
+[data-theme="ledger"] .doc h2::before { content: counter(step); position: absolute; left: -46px; top: 2px; width: 28px; height: 28px; border: 1.5px solid var(--ink); border-radius: 50%; font-size: 14px; font-weight: 600; display: grid; place-items: center; letter-spacing: 0; }
+[data-theme="ledger"] .doc p { margin-top: 14px; }
+[data-theme="ledger"] .doc p a { color: var(--link); text-underline-offset: 3px; }
+[data-theme="ledger"] code { font: 400 0.9em var(--mono); background: var(--wash); border: 1px solid var(--rule); border-radius: 5px; padding: 1px 5px; }
+[data-theme="ledger"] pre { margin-top: 18px; padding: 16px 18px; border-radius: 10px; font: 400 14.5px/1.65 var(--mono); }
+[data-theme="ledger"] pre code { all: unset; }
+[data-theme="ledger"] .term { background: var(--ink); color: #efeaf7; }
+[data-theme="ledger"] .term .p { color: var(--sky); user-select: none; }
+[data-theme="ledger"] .term .o { color: #a79fbd; }
+[data-theme="ledger"] .file { border: 1px solid var(--rule); border-radius: 10px; margin-top: 18px; overflow: hidden; }
+[data-theme="ledger"] .file-name { padding: 8px 18px; font: 400 13px var(--mono); color: var(--slate); background: var(--wash); border-bottom: 1px solid var(--rule); }
+[data-theme="ledger"] .file pre { margin: 0; border-radius: 0; background: var(--paper); }
+[data-theme="ledger"] .file .c { color: var(--link); font-weight: 600; }
+[data-theme="ledger"] .file .k { color: #6b2fb5; }
+[data-theme="ledger"] .note { margin-top: 22px; padding: 14px 18px; border-left: 3px solid var(--sky); background: #eefafe; border-radius: 0 8px 8px 0; font-size: 16px; }
+[data-theme="ledger"] .next { margin-top: 64px; padding-top: 26px; border-top: 1px solid var(--rule); display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+[data-theme="ledger"] .next a { text-decoration: none; }
+[data-theme="ledger"] .next strong { display: block; font-size: 18px; color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+[data-theme="ledger"] .next span { display: block; margin-top: 4px; font-size: 15px; color: var(--slate); }
+[data-theme="ledger"] .toc { top: 84px; width: 260px; padding-right: 28px; }
+[data-theme="ledger"] .toc h2 { font: 400 12.5px var(--mono); color: var(--slate); margin-bottom: 12px; }
+[data-theme="ledger"] .toc li { position: relative; padding: 5px 0 5px 22px; font-size: 14.5px; line-height: 1.35; color: var(--slate); }
+[data-theme="ledger"] .toc li::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 1px; background: var(--rule); }
+[data-theme="ledger"] .toc li::after { content: ""; position: absolute; left: 0; top: 10px; width: 9px; height: 9px; border-radius: 50%; background: var(--paper); border: 1.5px solid #b9b4c9; transition: background .2s, border-color .2s; }
+[data-theme="ledger"] .toc li.done::after { background: var(--ink); border-color: var(--ink); }
+[data-theme="ledger"] .toc li.done { color: var(--ink); }
+[data-theme="ledger"] .toc li.now { color: var(--ink); font-weight: 600; }
+[data-theme="ledger"] .toc li.now::after { background: var(--sky); border-color: var(--ink); }
+[data-theme="ledger"] .toc a { text-decoration: none; }
+
+/* =====================================================================
+   2. MARKER: the logo's world. Thick ink lines and flat color.
+   ===================================================================== */
+[data-theme="marker"] {
+  --ink: #1a0033; --blue: #08c8f0; --beak: #f07858; --yolk: #f8c820; --mist: #e6f9fe; --focus: #1a0033;
+  --sans: "Bricolage Grotesque", system-ui, sans-serif;
+  --mono: "DM Mono", ui-monospace, monospace;
+  --line: 2.5px solid var(--ink);
+}
+[data-theme="marker"] body { background: #fff; color: var(--ink); font: 400 17.5px/1.6 var(--sans); font-variation-settings: "wdth" 100; }
+[data-theme="marker"] .side { width: 304px; background: var(--blue); border-right: var(--line); padding: 26px 22px 96px; }
+[data-theme="marker"] .brand { gap: 6px; }
+[data-theme="marker"] .brand img { width: 68px; height: 68px; margin-left: -8px; }
+[data-theme="marker"] .brand .name { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; font-variation-settings: "wdth" 85; }
+[data-theme="marker"] .brand .ver { display: none; }
+[data-theme="marker"] .search { margin-top: 16px; padding: 10px 14px; background: #fff; border: var(--line); border-radius: 999px; box-shadow: 3px 3px 0 var(--ink); font-size: 16px; font-weight: 500; }
+[data-theme="marker"] .search kbd { font: 500 13px var(--mono); }
+[data-theme="marker"] .group h2 { margin: 30px 0 6px; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; font-variation-settings: "wdth" 85; }
+[data-theme="marker"] .group a { display: block; padding: 5px 12px; margin: 2px -12px; border: 2.5px solid transparent; border-radius: 999px; font-size: 16px; font-weight: 500; line-height: 1.3; text-decoration: none; }
+[data-theme="marker"] .group a:hover { background: rgb(255 255 255 / .45); }
+[data-theme="marker"] .group a[aria-current] { background: #fff; border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); font-weight: 700; }
+[data-theme="marker"] .side-foot { margin-top: 30px; display: flex; gap: 16px; font-size: 15px; font-weight: 600; }
+[data-theme="marker"] main { margin-left: 304px; margin-right: 270px; padding: 64px 72px 160px; }
+[data-theme="marker"] .doc { max-width: 43rem; }
+[data-theme="marker"] .crumb { display: inline-block; padding: 3px 12px; border: var(--line); border-radius: 999px; background: var(--yolk); font-size: 14.5px; font-weight: 600; margin-bottom: 20px; }
+[data-theme="marker"] h1 { font-size: 68px; line-height: 0.98; font-weight: 800; letter-spacing: -0.04em; font-variation-settings: "wdth" 80; }
+[data-theme="marker"] .lead { margin-top: 22px; font-size: 21px; line-height: 1.5; max-width: 35rem; }
+[data-theme="marker"] .doc h2 { position: relative; margin: 68px 0 14px; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.025em; font-variation-settings: "wdth" 85; }
+[data-theme="marker"] .doc h2::before { content: counter(step); position: absolute; left: -56px; top: -2px; width: 38px; height: 38px; background: var(--beak); border: var(--line); border-radius: 50%; font-size: 18px; display: grid; place-items: center; letter-spacing: 0; }
+[data-theme="marker"] .doc p { margin-top: 14px; }
+[data-theme="marker"] .doc p a { font-weight: 600; text-decoration-thickness: 2.5px; text-decoration-color: var(--blue); text-underline-offset: 3px; }
+[data-theme="marker"] code { font: 500 0.88em var(--mono); background: var(--mist); border-radius: 6px; padding: 2px 6px; }
+[data-theme="marker"] pre { margin-top: 20px; padding: 18px 20px; font: 400 14.5px/1.65 var(--mono); }
+[data-theme="marker"] pre code { all: unset; }
+[data-theme="marker"] .term { background: var(--ink); color: #f3eefb; border: var(--line); border-radius: 16px; box-shadow: 5px 5px 0 var(--blue); }
+[data-theme="marker"] .term .p { color: var(--yolk); user-select: none; }
+[data-theme="marker"] .term .o { color: #b3a9cc; }
+[data-theme="marker"] .file { margin-top: 20px; border: var(--line); border-radius: 16px; box-shadow: 5px 5px 0 var(--ink); overflow: hidden; background: #fff; }
+[data-theme="marker"] .file-name { padding: 8px 20px; font: 500 13px var(--mono); background: var(--mist); border-bottom: var(--line); }
+[data-theme="marker"] .file pre { margin: 0; }
+[data-theme="marker"] .file .c { color: #c2441f; font-weight: 500; }
+[data-theme="marker"] .file .k { color: #05789a; font-weight: 500; }
+[data-theme="marker"] .note { margin-top: 26px; padding: 16px 20px; background: var(--yolk); border: var(--line); border-radius: 16px; font-size: 16.5px; }
+[data-theme="marker"] .note code { background: rgb(255 255 255 / .6); }
+[data-theme="marker"] .next { margin-top: 72px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+[data-theme="marker"] .next a { display: block; padding: 18px 20px; border: var(--line); border-radius: 16px; text-decoration: none; background: #fff; box-shadow: 4px 4px 0 var(--ink); }
+[data-theme="marker"] .next a:hover { background: var(--mist); }
+[data-theme="marker"] .next strong { display: block; font-size: 20px; font-weight: 800; letter-spacing: -0.015em; }
+[data-theme="marker"] .next span { display: block; margin-top: 4px; font-size: 15.5px; }
+[data-theme="marker"] .toc { top: 72px; right: 28px; width: 224px; padding: 16px 18px; border: var(--line); border-radius: 16px; background: #fff; }
+[data-theme="marker"] .toc h2 { font-size: 17px; font-weight: 800; margin-bottom: 8px; font-variation-settings: "wdth" 85; }
+[data-theme="marker"] .toc li { position: relative; padding: 4px 0 4px 24px; font-size: 15px; font-weight: 500; line-height: 1.35; }
+[data-theme="marker"] .toc li::after { content: ""; position: absolute; left: 0; top: 8px; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; transition: background .2s; }
+[data-theme="marker"] .toc li.done::after { background: var(--ink); }
+[data-theme="marker"] .toc li.now::after { background: var(--beak); }
+[data-theme="marker"] .toc li.now { font-weight: 700; }
+[data-theme="marker"] .toc a { text-decoration: none; }
+
+/* =====================================================================
+   3. NIGHT FLIGHT: dark first, terminal led. Section tabs on top.
+   ===================================================================== */
+[data-theme="night"] {
+  --night: #12082a; --dusk: #1c1140; --line: #32265c; --moon: #ece8f8; --haze: #a59dc2;
+  --sky: #4fd8f7; --beak: #f58d6e; --focus: #4fd8f7;
+  --sans: "Hanken Grotesk", system-ui, sans-serif;
+  --mono: "Martian Mono", ui-monospace, monospace;
+}
+[data-theme="night"] body { background: var(--night); color: var(--moon); font: 400 16.5px/1.65 var(--sans); }
+[data-theme="night"] .top { display: flex; align-items: center; gap: 36px; position: fixed; z-index: 5; inset: 0 0 auto 0; height: 60px; padding: 0 28px; background: rgb(18 8 42 / .88); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+[data-theme="night"] .top .brand { gap: 8px; }
+[data-theme="night"] .top .brand img { width: 32px; height: 32px; }
+[data-theme="night"] .top .brand .name { font: 600 16px var(--mono); font-stretch: 85%; }
+[data-theme="night"] .tabs { display: flex; gap: 4px; height: 100%; }
+[data-theme="night"] .tabs a { display: grid; place-items: center; padding: 0 12px; font-size: 14.5px; color: var(--haze); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+[data-theme="night"] .tabs a:hover { color: var(--moon); }
+[data-theme="night"] .tabs a[aria-current] { color: var(--moon); border-bottom-color: var(--sky); }
+[data-theme="night"] .top .search { margin-left: auto; width: 250px; padding: 7px 12px; background: var(--dusk); border: 1px solid var(--line); border-radius: 6px; color: var(--haze); font-size: 14px; }
+[data-theme="night"] .top .search kbd { font: 400 11px var(--mono); color: var(--haze); }
+[data-theme="night"] .side { top: 60px; width: 264px; padding: 34px 20px 96px 28px; border-right: 1px solid var(--line); }
+[data-theme="night"] .side .brand, [data-theme="night"] .side .search, [data-theme="night"] .side-foot { display: none; }
+[data-theme="night"] .group:not(.current) { display: none; }
+[data-theme="night"] .group h2 { font: 500 12.5px var(--mono); font-stretch: 85%; color: var(--haze); margin-bottom: 12px; }
+[data-theme="night"] .group h2::before { content: "-- "; color: var(--line); }
+[data-theme="night"] .group a { display: block; padding: 6px 12px; margin-left: -12px; border-radius: 6px; font-size: 15px; color: var(--haze); text-decoration: none; }
+[data-theme="night"] .group a:hover { color: var(--moon); }
+[data-theme="night"] .group a[aria-current] { color: var(--night); background: var(--sky); font-weight: 600; }
+[data-theme="night"] main { margin-left: 264px; margin-right: 250px; padding: 112px 72px 160px; }
+[data-theme="night"] .doc { max-width: 42rem; }
+[data-theme="night"] .crumb { font: 400 12.5px var(--mono); font-stretch: 85%; color: var(--haze); margin-bottom: 18px; }
+[data-theme="night"] h1 { font: 600 38px/1.15 var(--mono); font-stretch: 80%; letter-spacing: -0.03em; }
+[data-theme="night"] .lead { margin-top: 18px; font-size: 19px; line-height: 1.55; color: var(--haze); max-width: 35rem; }
+[data-theme="night"] .doc h2 { margin: 64px 0 14px; font: 600 21px/1.25 var(--mono); font-stretch: 80%; letter-spacing: -0.02em; }
+[data-theme="night"] .doc h2::before { content: "-- " counter(step) "  "; color: var(--beak); white-space: pre; }
+[data-theme="night"] .doc p { margin-top: 14px; }
+[data-theme="night"] .doc p a { color: var(--sky); text-underline-offset: 3px; }
+[data-theme="night"] code { font: 400 0.82em var(--mono); font-stretch: 85%; background: var(--dusk); border: 1px solid var(--line); border-radius: 4px; padding: 2px 5px; }
+[data-theme="night"] pre { margin-top: 18px; padding: 16px 18px; border-radius: 8px; font: 400 13px/1.75 var(--mono); font-stretch: 85%; background: var(--dusk); border: 1px solid var(--line); }
+[data-theme="night"] pre code { all: unset; }
+[data-theme="night"] .term .p { color: var(--beak); user-select: none; }
+[data-theme="night"] .term .o { color: var(--haze); }
+[data-theme="night"] .file { margin-top: 18px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+[data-theme="night"] .file-name { padding: 8px 18px; font: 400 12px var(--mono); font-stretch: 85%; color: var(--haze); border-bottom: 1px solid var(--line); }
+[data-theme="night"] .file pre { margin: 0; border: 0; border-radius: 0; }
+[data-theme="night"] .file .c { color: var(--sky); }
+[data-theme="night"] .file .k { color: #c9a7ff; }
+[data-theme="night"] .note { margin-top: 22px; padding: 14px 18px; border: 1px solid var(--line); border-left: 3px solid var(--beak); border-radius: 6px; font-size: 15.5px; color: var(--moon); }
+[data-theme="night"] .next { margin-top: 64px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+[data-theme="night"] .next a { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+[data-theme="night"] .next a:hover { border-color: var(--sky); }
+[data-theme="night"] .next strong { display: block; font-size: 16.5px; color: var(--sky); }
+[data-theme="night"] .next span { display: block; margin-top: 4px; font-size: 14.5px; color: var(--haze); }
+[data-theme="night"] .toc { top: 112px; width: 250px; padding-right: 28px; }
+[data-theme="night"] .toc h2 { font: 500 12.5px var(--mono); font-stretch: 85%; color: var(--haze); margin-bottom: 12px; }
+[data-theme="night"] .toc li { display: grid; grid-template-columns: 30px 1fr; padding: 4px 0; font-size: 14px; line-height: 1.4; color: var(--haze); }
+[data-theme="night"] .toc li::before { content: "··"; font: 500 11px/1.8 var(--mono); color: var(--line); }
+[data-theme="night"] .toc li.done::before { content: "OK"; color: var(--sky); }
+[data-theme="night"] .toc li.now::before { content: ">"; color: var(--beak); }
+[data-theme="night"] .toc li.done, [data-theme="night"] .toc li.now { color: var(--moon); }
+[data-theme="night"] .toc a { text-decoration: none; }
+
+@media (max-width: 1100px) { .toc { display: none; } html[data-theme] main { margin-right: 0; } }
+@media (max-width: 760px) {
+  html[data-theme] .side { position: static; width: auto; border-right: 0; }
+  html[data-theme] main { margin-left: 0; padding: 40px 24px 140px; }
+  html[data-theme] .doc h2::before { position: static; display: inline-grid; margin-right: 10px; }
+  html[data-theme] h1 { font-size: 38px; }
+  [data-theme="night"] .tabs, [data-theme="night"] .top .search { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="#"><img src="../src/assets/goose_logo_cropped.png" alt=""><span class="name">goose</span></a>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#" aria-current="page">Start</a><a href="#">Migrations</a><a href="#">CLI</a><a href="#">Library</a><a href="#">Databases</a><a href="#">Guides</a><a href="#">Blog</a>
+  </nav>
+  <button class="search"><span>Search docs</span><kbd>/</kbd></button>
+</header>
+
+<aside class="side">
+  <a class="brand" href="#"><img src="../src/assets/goose_logo_cropped.png" alt=""><span class="name">goose</span><span class="ver">v3.30.2</span></a>
+  <button class="search"><span>Search docs</span><kbd>/</kbd></button>
+  <nav aria-label="Docs">
+    <section class="group current"><h2>Start</h2><ul>
+      <li><a href="#">Introduction</a></li>
+      <li><a href="#">Install</a></li>
+      <li><a href="#" aria-current="page">Your first migration</a></li>
+    </ul></section>
+    <section class="group"><h2>Migrations</h2><ul>
+      <li><a href="#">How goose works</a></li>
+      <li><a href="#">SQL migrations</a></li>
+      <li><a href="#">Go migrations</a></li>
+      <li><a href="#">Annotations</a></li>
+      <li><a href="#">Versioning</a></li>
+      <li><a href="#">Out-of-order migrations</a></li>
+      <li><a href="#">Transactions</a></li>
+      <li><a href="#">Environment variables in SQL</a></li>
+      <li><a href="#">Seed data</a></li>
+    </ul></section>
+    <section class="group"><h2>CLI</h2><ul>
+      <li><a href="#">Commands</a></li>
+      <li><a href="#">Flags</a></li>
+      <li><a href="#">Environment variables</a></li>
+      <li><a href="#">Docker image</a></li>
+    </ul></section>
+    <section class="group"><h2>Library</h2><ul>
+      <li><a href="#">Provider</a></li>
+      <li><a href="#">Embed migrations</a></li>
+      <li><a href="#">Locking</a></li>
+      <li><a href="#">Custom store</a></li>
+      <li><a href="#">Logging</a></li>
+    </ul></section>
+    <section class="group"><h2>Databases</h2><ul>
+      <li><a href="#">Postgres</a></li>
+      <li><a href="#">MySQL and MariaDB</a></li>
+      <li><a href="#">SQLite</a></li>
+      <li><a href="#">ClickHouse</a></li>
+      <li><a href="#">SQL Server</a></li>
+      <li><a href="#">More databases</a></li>
+    </ul></section>
+    <section class="group"><h2>Guides</h2><ul>
+      <li><a href="#">CI and deploys</a></li>
+      <li><a href="#">Test your migrations</a></li>
+      <li><a href="#">Zero-downtime changes</a></li>
+      <li><a href="#">goose with sqlc</a></li>
+      <li><a href="#">Move from another tool</a></li>
+    </ul></section>
+  </nav>
+  <div class="side-foot"><a href="#">Blog</a><a href="#">Changelog</a><a href="#">GitHub</a></div>
+</aside>
+
+<main>
+<article class="doc">
+  <p class="crumb">Start</p>
+  <h1>Your first migration</h1>
+  <p class="lead">Create a migration, apply it, and roll it back. This page uses SQLite, so you need no database server. The same commands work with every supported database.</p>
+
+  <h2 id="install">Install goose</h2>
+  <pre class="term"><code><span class="p">$ </span>go install github.com/pressly/goose/v3/cmd/goose@latest</code></pre>
+  <p>On macOS you can also run <code>brew install goose</code>. See <a href="#">Install</a> for binaries, Docker, and smaller builds.</p>
+
+  <h2 id="create">Create a migration</h2>
+  <p>A migration is one file with a version number in its name. Let goose create it:</p>
+  <pre class="term"><code><span class="p">$ </span>goose -dir migrations create add_users_table sql
+<span class="o">Created new file: migrations/20261212190400_add_users_table.sql</span></code></pre>
+
+  <h2 id="write">Write the SQL</h2>
+  <p>Open the new file. Put the change in the <code>Up</code> section and the reverse of the change in the <code>Down</code> section.</p>
+  <div class="file">
+    <span class="file-name">migrations/20261212190400_add_users_table.sql</span>
+<pre><code><span class="c">-- +goose Up</span>
+<span class="k">CREATE TABLE</span> users (
+    id    <span class="k">INTEGER PRIMARY KEY</span>,
+    email <span class="k">TEXT NOT NULL UNIQUE</span>
+);
+
+<span class="c">-- +goose Down</span>
+<span class="k">DROP TABLE</span> users;</code></pre>
+  </div>
+  <p class="note"><strong>Note.</strong> goose runs each migration in a transaction. Add <code>-- +goose NO TRANSACTION</code> for statements that cannot run in one, such as <code>CREATE INDEX CONCURRENTLY</code> in Postgres.</p>
+
+  <h2 id="apply">Apply it</h2>
+  <pre class="term"><code><span class="p">$ </span>goose -dir migrations sqlite3 app.db up
+<span class="o">OK   20261212190400_add_users_table.sql (1.02ms)
+goose: successfully migrated database to version: 20261212190400</span></code></pre>
+  <p>goose records each applied version in a table named <code>goose_db_version</code>. That table is how goose knows what to run next.</p>
+
+  <h2 id="status">Check the status</h2>
+  <pre class="term"><code><span class="p">$ </span>goose -dir migrations sqlite3 app.db status
+<span class="o">    Applied At                  Migration
+    =======================================
+    Sat Dec 12 19:04:31 2026 -- 20261212190400_add_users_table.sql</span></code></pre>
+
+  <h2 id="rollback">Roll it back</h2>
+  <p><code>down</code> reverts the most recent migration. It runs the <code>Down</code> section of the file.</p>
+  <pre class="term"><code><span class="p">$ </span>goose -dir migrations sqlite3 app.db down
+<span class="o">OK   20261212190400_add_users_table.sql (0.84ms)</span></code></pre>
+
+  <nav class="next" aria-label="Next pages">
+    <a href="#"><strong>SQL migrations</strong><span>Multiple statements, functions, and every annotation.</span></a>
+    <a href="#"><strong>Provider</strong><span>Run migrations from your Go application at startup.</span></a>
+  </nav>
+</article>
+</main>
+
+<nav class="toc" aria-label="On this page">
+  <h2 id="toc-title">On this page</h2>
+  <ol>
+    <li><a href="#install">Install goose</a></li>
+    <li><a href="#create">Create a migration</a></li>
+    <li><a href="#write">Write the SQL</a></li>
+    <li><a href="#apply">Apply it</a></li>
+    <li><a href="#status">Check the status</a></li>
+    <li><a href="#rollback">Roll it back</a></li>
+  </ol>
+</nav>
+
+<div class="switch" role="group" aria-label="Design direction">
+  <button data-set="ledger">1 Ledger</button>
+  <button data-set="marker">2 Marker</button>
+  <button data-set="night">3 Night flight</button>
+</div>
+
+<script>
+const root = document.documentElement;
+const buttons = [...document.querySelectorAll('.switch button')];
+function setTheme(name) {
+  root.dataset.theme = name;
+  buttons.forEach(b => b.setAttribute('aria-pressed', b.dataset.set === name));
+  history.replaceState(null, '', '#' + name);
+}
+buttons.forEach(b => b.addEventListener('click', () => setTheme(b.dataset.set)));
+addEventListener('keydown', e => { const b = buttons[Number(e.key) - 1]; if (b) setTheme(b.dataset.set); });
+setTheme(['ledger', 'marker', 'night'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'ledger');
+
+// The table of contents reads like `goose status`: sections above the fold are applied.
+const items = [...document.querySelectorAll('.toc li')];
+const heads = items.map(li => document.querySelector(li.firstElementChild.getAttribute('href')));
+const title = document.getElementById('toc-title');
+function mark() {
+  let now = -1;
+  heads.forEach((h, i) => { if (h.getBoundingClientRect().top < innerHeight * 0.4) now = i; });
+  items.forEach((li, i) => { li.classList.toggle('done', i < now); li.classList.toggle('now', i === now); });
+  title.textContent = now < 0 ? 'On this page' : `${now + 1} of ${items.length} applied`;
+}
+addEventListener('scroll', mark, { passive: true });
+mark();
+</script>
+</body>
+</html>

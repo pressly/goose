@@ -1,0 +1,61 @@
+---
+// Page title. Above it: the name of the sidebar group, and the Markdown actions for agents and LLMs.
+import { hasMarkdown, markdownPath } from '../lib/markdown';
+
+const { entry, sidebar } = Astro.locals.starlightRoute;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+type Entry = (typeof sidebar)[number];
+const hasCurrent = (e: Entry): boolean =>
+	e.type === 'link' ? e.isCurrent : e.entries.some(hasCurrent);
+
+const inBlog = Astro.url.pathname.startsWith(`${base}blog/`);
+const group = sidebar.find((e) => e.type === 'group' && hasCurrent(e));
+const title = entry.data.title;
+const crumb = inBlog ? 'Blog' : group?.label;
+const showCrumb = crumb && crumb !== title;
+
+// Pages that a plugin generates (blog lists) have no Markdown version.
+const markdown = (await hasMarkdown(entry.id)) ? markdownPath(entry.id) : undefined;
+---
+
+{
+	(showCrumb || markdown) && (
+		<div class="mk-above">
+			{showCrumb && <p class="mk-crumb">{crumb}</p>}
+			{markdown && (
+				<div class="mk-actions">
+					<button type="button" data-copy-page={markdown}>
+						Copy page
+					</button>
+					<a href={markdown} data-astro-reload>View as Markdown</a>
+				</div>
+			)}
+		</div>
+	)
+}
+<h1 id="_top" class="mk-title">{title}</h1>
+
+<script>
+	// This script runs one time, and the button changes with each page. Thus the listener is
+	// on the document.
+	document.addEventListener('click', async (event) => {
+		if (!(event.target instanceof Element)) return;
+		const button = event.target.closest<HTMLButtonElement>('[data-copy-page]');
+		if (!button || button.dataset.busy) return;
+		button.dataset.busy = 'true';
+		const label = button.textContent;
+		try {
+			const response = await fetch(button.dataset.copyPage!);
+			if (!response.ok) throw new Error(String(response.status));
+			await navigator.clipboard.writeText(await response.text());
+			button.textContent = 'Copied';
+		} catch {
+			button.textContent = 'Copy failed';
+		}
+		setTimeout(() => {
+			button.textContent = label;
+			delete button.dataset.busy;
+		}, 2000);
+	});
+</script>

@@ -1,0 +1,19 @@
+---
+// Marker has one color scheme. This replaces the light and dark switch.
+// It also applies a stored "navigation closed" state before the first paint.
+// Client-side navigation replaces the attributes of the root element, so the script applies
+// them again after each change of the page content.
+---
+
+<script is:inline>
+	(() => {
+		const apply = () => {
+			document.documentElement.dataset.theme = 'light';
+			try {
+				if (localStorage.getItem('mk-nav') === 'closed') document.documentElement.dataset.nav = 'closed';
+			} catch {}
+		};
+		apply();
+		document.addEventListener('astro:after-swap', apply);
+	})();
+</script>

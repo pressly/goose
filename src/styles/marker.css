@@ -1,0 +1,926 @@
+/*
+ * Marker: the goose docs design. It follows the logo: one thick ink outline, flat color, and
+ * hard offset shadows. This file is not in a cascade layer, so it wins over Starlight styles.
+ * See design/README.md.
+ */
+
+:root,
+:root[data-theme='light'],
+:root[data-theme='dark'] {
+	--mk-ink: #1a0033;
+	--mk-blue: #08c8f0;
+	--mk-beak: #f07858;
+	--mk-yolk: #f8c820;
+	--mk-mist: #e6f9fe;
+	--mk-paper: #ffffff;
+	--mk-link: #05708f;
+	--mk-line: 2.5px solid var(--mk-ink);
+	--mk-side: 19rem;
+	--mk-head-h: 10.25rem;
+	--mk-narrow: 'wdth' 85;
+
+	/* Starlight tokens, mapped to the Marker palette. */
+	--sl-font: 'Bricolage Grotesque Variable';
+	--sl-font-mono: 'DM Mono';
+	--sl-color-white: var(--mk-ink);
+	--sl-color-gray-1: #2a1247;
+	--sl-color-gray-2: #3b2459;
+	--sl-color-gray-3: #5c4d76;
+	--sl-color-gray-4: #8f84a5;
+	--sl-color-gray-5: #cbc4da;
+	--sl-color-gray-6: #ece8f3;
+	--sl-color-gray-7: #f7f5fa;
+	--sl-color-black: var(--mk-paper);
+	--sl-color-accent-low: var(--mk-mist);
+	--sl-color-accent: var(--mk-link);
+	--sl-color-accent-high: var(--mk-ink);
+	--sl-color-text: var(--mk-ink);
+	--sl-color-text-accent: var(--mk-link);
+	--sl-color-text-invert: var(--mk-paper);
+	--sl-color-bg: var(--mk-paper);
+	--sl-color-bg-nav: var(--mk-blue);
+	--sl-color-bg-sidebar: var(--mk-blue);
+	--sl-color-bg-inline-code: var(--mk-mist);
+	--sl-color-hairline-light: var(--sl-color-gray-5);
+	--sl-color-hairline: var(--sl-color-gray-5);
+	--sl-color-hairline-shade: var(--mk-ink);
+	--sl-color-backdrop-overlay: rgb(26 0 51 / 0.55);
+	--sl-shadow-sm: none;
+	--sl-shadow-md: none;
+	--sl-shadow-lg: none;
+
+	/* Starlight layout tokens. The top bar exists on narrow screens only. */
+	--sl-nav-height: 4rem;
+	--sl-mobile-toc-height: 0rem;
+	--sl-main-pad: 0;
+	--sl-content-width: 43rem;
+	--sl-line-height: 1.6;
+
+	color-scheme: light;
+}
+
+@media (min-width: 60rem) {
+	:root,
+	:root[data-theme='light'],
+	:root[data-theme='dark'] {
+		--sl-nav-height: 1rem;
+	}
+}
+
+body {
+	background: var(--mk-paper);
+	color: var(--mk-ink);
+	font-size: 1.09375rem;
+	line-height: 1.6;
+	-webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+	outline: 3px solid var(--mk-ink);
+	outline-offset: 2px;
+}
+
+/* ---------- head: brand, search, menu ---------- */
+
+.mk-head {
+	position: fixed;
+	z-index: 20;
+	inset: 0 0 auto 0;
+	height: 4rem;
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0 1rem;
+	background: var(--mk-blue);
+	border-bottom: var(--mk-line);
+}
+
+.mk-brand {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	margin-right: auto;
+	color: var(--mk-ink);
+	text-decoration: none;
+	font-size: 1.6rem;
+	font-weight: 800;
+	font-stretch: 85%;
+	letter-spacing: -0.03em;
+	line-height: 1;
+}
+
+.mk-brand img {
+	width: 2.9rem;
+	height: 2.9rem;
+}
+
+.mk-head site-search button[data-open-modal],
+.mk-menu {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	height: 2.6rem;
+	padding: 0 0.9rem;
+	border: var(--mk-line);
+	border-radius: 999px;
+	background: var(--mk-paper);
+	box-shadow: 3px 3px 0 var(--mk-ink);
+	color: var(--mk-ink);
+	font: inherit;
+	font-size: 1rem;
+	font-weight: 600;
+	cursor: pointer;
+	max-width: none;
+	width: auto;
+}
+
+.mk-head site-search button[data-open-modal]:active,
+.mk-menu:active {
+	translate: 2px 2px;
+	box-shadow: 1px 1px 0 var(--mk-ink);
+}
+
+.mk-head site-search button[data-open-modal] kbd {
+	margin-left: auto;
+	padding: 0;
+	border: 0;
+	background: none;
+	gap: 0.1em;
+	font-family: var(--__sl-font-mono);
+	font-size: 0.8rem;
+	font-weight: 500;
+	color: var(--mk-ink);
+}
+
+/* The brand row. On narrow screens its children sit directly in the top bar. */
+.mk-head-row {
+	display: contents;
+}
+
+/* Sidebar toggle: wide screens only. */
+.mk-toggle {
+	display: none;
+	place-items: center;
+	flex: none;
+	width: 2.4rem;
+	height: 2.4rem;
+	padding: 0;
+	border: var(--mk-line);
+	border-radius: 50%;
+	background: var(--mk-paper);
+	box-shadow: 3px 3px 0 var(--mk-ink);
+	color: var(--mk-ink);
+	cursor: pointer;
+}
+
+.mk-toggle:active {
+	translate: 2px 2px;
+	box-shadow: 1px 1px 0 var(--mk-ink);
+}
+
+.mk-toggle svg {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.5;
+	stroke-linecap: round;
+}
+
+/* ---------- client-side navigation ---------- */
+
+/* The new content replaces the old content immediately, with no fade. */
+::view-transition-group(root),
+::view-transition-new(root) {
+	animation: none;
+}
+
+::view-transition-old(root) {
+	display: none;
+}
+
+/* ---------- navigation ---------- */
+
+.mk-nav {
+	border: 0;
+	margin: 0;
+	padding: 1rem 1.25rem 3rem;
+	background: var(--mk-blue);
+	color: var(--mk-ink);
+	overflow-y: auto;
+}
+
+.mk-nav:popover-open {
+	position: fixed;
+	inset: 4rem 0 0 0;
+	width: auto;
+	height: auto;
+}
+
+.mk-nav::backdrop {
+	background: transparent;
+}
+
+.mk-group h2 {
+	margin: 1.75rem 0 0.35rem;
+	font-size: 1.3rem;
+	font-weight: 800;
+	font-stretch: 85%;
+	letter-spacing: -0.02em;
+	line-height: 1.2;
+}
+
+.mk-group:first-child h2 {
+	margin-top: 0.5rem;
+}
+
+.mk-links {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.mk-links a {
+	display: block;
+	margin: 2px -0.75rem;
+	padding: 0.3rem 0.75rem;
+	border: 2.5px solid transparent;
+	border-radius: 999px;
+	color: var(--mk-ink);
+	font-size: 1rem;
+	font-weight: 500;
+	line-height: 1.3;
+	text-decoration: none;
+}
+
+.mk-links a:hover {
+	background: rgb(255 255 255 / 0.45);
+}
+
+.mk-links a[aria-current='page'] {
+	background: var(--mk-paper);
+	border-color: var(--mk-ink);
+	box-shadow: 3px 3px 0 var(--mk-ink);
+	font-weight: 700;
+}
+
+.mk-foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1rem;
+	margin: 2rem 0 0;
+	font-size: 0.95rem;
+	font-weight: 600;
+}
+
+.mk-foot a {
+	color: var(--mk-ink);
+	text-underline-offset: 3px;
+	text-decoration-thickness: 2px;
+}
+
+/* ---------- main frame ---------- */
+
+.mk-main {
+	padding-top: 4rem;
+}
+
+.mk-cols {
+	display: flex;
+	align-items: flex-start;
+	gap: 3rem;
+	padding: 2.5rem 1.25rem 7rem;
+}
+
+.mk-content {
+	flex: 0 1 43rem;
+	min-width: 0;
+}
+
+.mk-toc {
+	display: none;
+}
+
+@media (min-width: 60rem) {
+	.mk-head {
+		inset: 0 auto auto 0;
+		width: var(--mk-side);
+		height: var(--mk-head-h);
+		flex-direction: column;
+		align-items: stretch;
+		justify-content: flex-start;
+		gap: 0.6rem;
+		padding: 1.4rem 1.4rem 0;
+		border-bottom: 0;
+		border-right: var(--mk-line);
+	}
+
+	.mk-brand {
+		margin-right: 0;
+		font-size: 2.15rem;
+	}
+
+	.mk-brand img {
+		width: 4.25rem;
+		height: 4.25rem;
+		margin-left: -0.5rem;
+	}
+
+	.mk-head site-search button[data-open-modal] {
+		width: 100%;
+	}
+
+	.mk-menu {
+		display: none;
+	}
+
+	.mk-head-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.mk-toggle {
+		display: grid;
+	}
+
+	.mk-main {
+		transition: margin-left 0.2s;
+	}
+
+	/* Navigation closed: only the toggle stays, at the top left of the page. */
+	[data-nav='closed'] .mk-head {
+		width: auto;
+		height: auto;
+		padding: 1.4rem 0 0 1rem;
+		border: 0;
+		background: none;
+	}
+
+	[data-nav='closed'] .mk-brand,
+	[data-nav='closed'] .mk-head site-search button[data-open-modal],
+	[data-nav='closed'] .mk-nav {
+		display: none;
+	}
+
+	[data-nav='closed'] .mk-main {
+		margin-left: 0;
+	}
+
+	[data-nav='closed'] .mk-cols {
+		padding-left: 7.5rem;
+	}
+
+	.mk-nav {
+		display: block;
+		position: fixed;
+		inset: var(--mk-head-h) auto 0 0;
+		width: var(--mk-side);
+		padding: 0.25rem 1.4rem 3rem;
+		border-right: var(--mk-line);
+		scrollbar-width: thin;
+		scrollbar-color: var(--mk-ink) transparent;
+	}
+
+	.mk-main {
+		padding-top: 0;
+		margin-left: var(--mk-side);
+	}
+
+	.mk-cols {
+		padding: 4rem 1.75rem 9rem 4.5rem;
+	}
+}
+
+@media (min-width: 78rem) {
+	.mk-toc {
+		display: block;
+		flex: 0 0 14rem;
+		position: sticky;
+		top: 4.5rem;
+		margin-left: auto;
+		padding: 1rem 1.1rem;
+		border: var(--mk-line);
+		border-radius: 1rem;
+		background: var(--mk-paper);
+	}
+}
+
+/* ---------- "On this page" ---------- */
+
+.mk-toc h2 {
+	margin: 0 0 0.5rem;
+	font-size: 1.05rem;
+	font-weight: 800;
+	font-stretch: 85%;
+}
+
+.mk-toc ol {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.mk-toc li {
+	position: relative;
+	padding: 0.25rem 0 0.25rem 1.5rem;
+	font-size: 0.94rem;
+	font-weight: 500;
+	line-height: 1.35;
+}
+
+.mk-toc li::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 0.5rem;
+	width: 13px;
+	height: 13px;
+	border: 2px solid var(--mk-ink);
+	border-radius: 50%;
+	background: var(--mk-paper);
+	transition: background-color 0.2s;
+}
+
+.mk-toc li.done::before {
+	background: var(--mk-ink);
+}
+
+.mk-toc li.now::before {
+	background: var(--mk-beak);
+}
+
+.mk-toc li.now {
+	font-weight: 700;
+}
+
+.mk-toc a {
+	color: var(--mk-ink);
+	text-decoration: none;
+}
+
+.mk-toc a:hover {
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 3px;
+}
+
+/* ---------- title ---------- */
+
+.content-panel,
+.content-panel + .content-panel {
+	padding: 0;
+	border: 0;
+}
+
+.content-panel .sl-container {
+	max-width: none;
+	margin: 0;
+}
+
+.mk-above {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1rem;
+	margin: 0 0 1.25rem;
+}
+
+.mk-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-left: auto;
+}
+
+.mk-actions :is(a, button) {
+	padding: 0.1rem 0.7rem;
+	border: 2px solid var(--mk-ink);
+	border-radius: 999px;
+	background: var(--mk-paper);
+	color: var(--mk-ink);
+	font: inherit;
+	font-size: 0.86rem;
+	font-weight: 600;
+	line-height: 1.5;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.mk-actions :is(a, button):hover {
+	background: var(--mk-mist);
+}
+
+.mk-crumb {
+	display: inline-block;
+	margin: 0;
+	padding: 0.15rem 0.75rem;
+	border: var(--mk-line);
+	border-radius: 999px;
+	background: var(--mk-yolk);
+	font-size: 0.9rem;
+	font-weight: 600;
+	line-height: 1.5;
+}
+
+.mk-title {
+	margin: 0 0 1.5rem;
+	color: var(--mk-ink);
+	font-size: clamp(2.6rem, 1.4rem + 4.2vw, 4.25rem);
+	font-weight: 800;
+	font-stretch: 80%;
+	letter-spacing: -0.04em;
+	line-height: 0.98;
+	text-wrap: balance;
+}
+
+/* ---------- prose ---------- */
+
+.sl-markdown-content {
+	color: var(--mk-ink);
+}
+
+.sl-markdown-content > p:first-child {
+	max-width: 36rem;
+	font-size: 1.3rem;
+	line-height: 1.5;
+}
+
+.sl-markdown-content :is(h2, h3, h4):not(:where(.not-content *)) {
+	color: var(--mk-ink);
+	font-weight: 800;
+	font-stretch: 85%;
+}
+
+.sl-markdown-content h2:not(:where(.not-content *)) {
+	font-size: 2rem;
+	letter-spacing: -0.025em;
+	line-height: 1.1;
+}
+
+.sl-markdown-content h3:not(:where(.not-content *)) {
+	font-size: 1.45rem;
+	letter-spacing: -0.02em;
+	line-height: 1.2;
+}
+
+.sl-markdown-content h4:not(:where(.not-content *)) {
+	font-size: 1.15rem;
+	line-height: 1.3;
+}
+
+.sl-markdown-content .sl-heading-wrapper.level-h2:not(:where(.not-content *)) {
+	margin-top: 4rem;
+}
+
+.sl-markdown-content .sl-heading-wrapper.level-h3:not(:where(.not-content *)) {
+	margin-top: 2.75rem;
+}
+
+.sl-markdown-content .sl-anchor-link {
+	color: var(--mk-ink);
+}
+
+.sl-markdown-content a:not(:where(.not-content *)) {
+	color: var(--mk-ink);
+	font-weight: 600;
+	text-decoration-thickness: 2.5px;
+	text-decoration-color: var(--mk-blue);
+	text-underline-offset: 3px;
+}
+
+.sl-markdown-content a:hover:not(:where(.not-content *)) {
+	color: var(--mk-ink);
+	text-decoration-color: var(--mk-ink);
+}
+
+.sl-markdown-content code:not(:where(.not-content *)) {
+	padding: 0.1rem 0.4rem;
+	border-radius: 6px;
+	background: var(--mk-mist);
+	color: var(--mk-ink);
+	font-size: 0.88em;
+	font-weight: 500;
+}
+
+.sl-markdown-content hr:not(:where(.not-content *)) {
+	border: 0;
+	border-top: var(--mk-line);
+	margin-block: 3rem;
+}
+
+.sl-markdown-content blockquote:not(:where(.not-content *)) {
+	border-inline-start: 4px solid var(--mk-ink);
+	padding-inline-start: 1.1rem;
+}
+
+.sl-markdown-content table:not(:where(.not-content *)) {
+	font-size: 1rem;
+}
+
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+	border-bottom: 1.5px solid var(--sl-color-gray-5);
+	padding: 0.55rem 1rem 0.55rem 0;
+}
+
+.sl-markdown-content th:not(:where(.not-content *)) {
+	border-bottom: var(--mk-line);
+	color: var(--mk-ink);
+	font-weight: 800;
+}
+
+.sl-markdown-content img:not(:where(.not-content *)) {
+	border: var(--mk-line);
+	border-radius: 1rem;
+}
+
+/* Tutorial pages (`steps: true`) number their sections. */
+[data-steps] .sl-markdown-content {
+	counter-reset: mk-step;
+}
+
+[data-steps] .sl-markdown-content .sl-heading-wrapper.level-h2 {
+	counter-increment: mk-step;
+}
+
+[data-steps] .sl-markdown-content .sl-heading-wrapper.level-h2 h2::before {
+	content: counter(mk-step);
+	display: inline-grid;
+	place-items: center;
+	width: 2.35rem;
+	height: 2.35rem;
+	margin-right: 0.6rem;
+	border: var(--mk-line);
+	border-radius: 50%;
+	background: var(--mk-beak);
+	font-size: 1.1rem;
+	font-stretch: 100%;
+	letter-spacing: 0;
+	vertical-align: 0.2rem;
+}
+
+@media (min-width: 60rem) {
+	[data-steps] .sl-markdown-content .sl-heading-wrapper.level-h2 h2::before {
+		position: absolute;
+		left: -3.5rem;
+		/* Puts the center of the circle on the center of the capital letters. */
+		top: 0.2rem;
+		margin: 0;
+	}
+
+	[data-steps] .sl-markdown-content .sl-heading-wrapper.level-h2 {
+		position: relative;
+	}
+}
+
+/* ---------- notes ---------- */
+
+.starlight-aside {
+	margin-top: 1.6rem;
+	padding: 1rem 1.25rem;
+	border: var(--mk-line);
+	border-radius: 1rem;
+	background: var(--mk-yolk);
+	color: var(--mk-ink);
+	font-size: 1.03rem;
+}
+
+.starlight-aside--tip {
+	background: #b9f0fc;
+}
+
+.starlight-aside--caution {
+	background: #fbd0c4;
+}
+
+.starlight-aside--danger {
+	background: var(--mk-beak);
+}
+
+.starlight-aside__title {
+	color: var(--mk-ink);
+	font-size: 1.05rem;
+	font-weight: 800;
+	font-stretch: 85%;
+	line-height: 1.3;
+}
+
+.starlight-aside__icon {
+	display: none;
+}
+
+.starlight-aside .starlight-aside__content,
+.starlight-aside .starlight-aside__content a {
+	color: var(--mk-ink);
+}
+
+.starlight-aside code:not(:where(.not-content *)) {
+	background: rgb(255 255 255 / 0.6);
+}
+
+/* ---------- code blocks ---------- */
+
+.expressive-code {
+	margin-top: 1.4rem;
+	margin-right: 5px;
+}
+
+/* A terminal block without a title has no title bar. */
+.expressive-code .frame.is-terminal:not(.has-title) .header {
+	display: none;
+}
+
+.expressive-code .frame.is-terminal:not(.has-title) pre {
+	border-top-width: var(--ec-brdWd);
+	border-start-start-radius: calc(var(--ec-brdRad) + var(--ec-brdWd));
+	border-start-end-radius: calc(var(--ec-brdRad) + var(--ec-brdWd));
+}
+
+.expressive-code .frame.is-terminal .header .title {
+	margin-right: auto;
+	padding-left: 1.25rem;
+}
+
+.expressive-code .frame.has-title:not(.is-terminal) .header .title {
+	padding-inline: 1.25rem;
+	font-weight: 500;
+}
+
+/* ---------- page footer ---------- */
+
+.sl-markdown-content + footer,
+footer.sl-flex {
+	margin-top: 4.5rem;
+}
+
+footer .meta {
+	margin-top: 0;
+	font-size: 0.92rem;
+	color: var(--sl-color-gray-3);
+}
+
+footer .meta a {
+	color: var(--mk-ink);
+	font-weight: 600;
+}
+
+.mk-pager {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+	gap: 1.25rem;
+	margin: 1.75rem 5px 0 0;
+}
+
+.mk-pager a {
+	display: block;
+	padding: 1rem 1.25rem;
+	border: var(--mk-line);
+	border-radius: 1rem;
+	background: var(--mk-paper);
+	box-shadow: 4px 4px 0 var(--mk-ink);
+	color: var(--mk-ink);
+	text-decoration: none;
+}
+
+.mk-pager a:hover {
+	background: var(--mk-mist);
+}
+
+.mk-pager a[rel='next'] {
+	grid-column: -2 / -1;
+	text-align: right;
+}
+
+.mk-pager span {
+	display: block;
+	font-size: 0.92rem;
+	font-weight: 500;
+}
+
+.mk-pager strong {
+	display: block;
+	font-size: 1.3rem;
+	font-weight: 800;
+	font-stretch: 85%;
+	letter-spacing: -0.015em;
+	line-height: 1.2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mk-toc li::before,
+	.mk-main {
+		transition: none;
+	}
+}
+
+/* ---------- blog ---------- */
+
+/* The blog plugin hides the title of its list pages. Marker shows it. */
+.mk-content main .content-panel:first-of-type {
+	display: block;
+}
+
+.sl-blog-preview + .sl-blog-preview {
+	margin-top: 3.5rem;
+	padding-top: 3.5rem;
+	border-top: var(--mk-line);
+}
+
+.sl-blog-preview-title {
+	font-size: 2rem;
+	font-weight: 800;
+	font-stretch: 85%;
+	letter-spacing: -0.025em;
+	line-height: 1.1;
+}
+
+.sl-blog-preview-link,
+.sl-blog-author,
+.sl-blog-author-name {
+	color: var(--mk-ink);
+}
+
+.sl-blog-preview-link {
+	text-decoration: none;
+}
+
+.sl-blog-preview-link:hover {
+	text-decoration: underline;
+	text-decoration-thickness: 3px;
+	text-decoration-color: var(--mk-blue);
+	text-underline-offset: 4px;
+}
+
+.sl-blog-metadata {
+	font-size: 0.92rem;
+}
+
+.sl-blog-author-picture {
+	border: 2px solid var(--mk-ink);
+}
+
+.sl-blog-tags a,
+a.sl-blog-tag {
+	border: 2px solid var(--mk-ink);
+	border-radius: 999px;
+	background: var(--mk-mist);
+	color: var(--mk-ink);
+	text-decoration: none;
+}
+
+/* The blog plugin colors links with the accent token. In Marker they are ink. */
+.sl-blog-posts,
+.sl-blog-metadata {
+	--sl-color-text-accent: var(--mk-ink);
+}
+
+.sl-blog-pagination {
+	margin: 3rem 5px 0 0;
+}
+
+/* Link cards (used by the blog "Older posts" links and by the LinkCard component). */
+.sl-link-card {
+	border: var(--mk-line);
+	border-radius: 1rem;
+	background: var(--mk-paper);
+	box-shadow: 4px 4px 0 var(--mk-ink);
+}
+
+.sl-link-card:hover {
+	border-color: var(--mk-ink);
+	background: var(--mk-mist);
+}
+
+.sl-link-card .title {
+	color: var(--mk-ink);
+	font-size: 1.2rem;
+	font-weight: 800;
+	font-stretch: 85%;
+}
+
+.sl-link-card .icon {
+	color: var(--mk-ink);
+}
+
+/* ---------- search dialog ---------- */
+
+@media (min-width: 50rem) {
+	site-search dialog {
+		border: var(--mk-line);
+		border-radius: 1rem;
+		background: var(--mk-paper);
+		box-shadow: 6px 6px 0 var(--mk-ink);
+	}
+}
+
+/* ---------- fewer icons ---------- */
+
+/* Text labels say what these controls do, so the icons next to them are hidden. */
+footer .meta a svg,
+.sl-link-card .icon {
+	display: none;
+}
+
+@media (min-width: 50rem) {
+	.mk-head site-search button[data-open-modal] > svg {
+		display: none;
+	}
+}

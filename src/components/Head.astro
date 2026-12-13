@@ -1,0 +1,9 @@
+---
+// Adds client-side navigation. A click on an internal link replaces the page content and keeps
+// the head bar and the sidebar in place. See the script in PageFrame.astro.
+import Default from '@astrojs/starlight/components/Head.astro';
+import { ClientRouter } from 'astro:transitions';
+---
+
+<Default><slot /></Default>
+<ClientRouter />
