@@ -131,8 +131,8 @@ func TestCommentsMentioningAnnotations(t *testing.T) {
 			down: "SELECT 2;",
 		},
 		{
-			name: "marker case",
-			sql:  "-- +GOOSE NO TRANSACTION\n-- +goose Up\n-- +Goose Down\nSELECT 1;\n-- +goose Down\nSELECT 2;",
+			name: "mixed case markers",
+			sql:  "-- +GOOSE Up\nSELECT 1;\n-- +Goose down\nSELECT 2;",
 			up:   "SELECT 1;",
 			down: "SELECT 2;",
 		},
@@ -163,6 +163,27 @@ func TestCommentsMentioningAnnotations(t *testing.T) {
 	}
 }
 
+func TestMixedCaseMigrationOptions(t *testing.T) {
+	t.Setenv("GOOSE_TEST_VALUE", "expanded")
+	sql := `-- +Goose NO TRANSACTION
+-- +goose Up
+-- +GOOSE ENVSUB ON
+SELECT '${GOOSE_TEST_VALUE}';
+-- +gOoSe ENVSUB OFF
+-- +goose Down
+SELECT '${GOOSE_TEST_VALUE}';`
+
+	for direction, want := range map[Direction]string{
+		DirectionUp:   "SELECT 'expanded';",
+		DirectionDown: "SELECT '${GOOSE_TEST_VALUE}';",
+	} {
+		stmts, useTx, err := ParseSQLMigration(strings.NewReader(sql), direction, false)
+		require.NoError(t, err, direction.String())
+		require.False(t, useTx, direction.String())
+		require.Equal(t, []string{want}, stmts, direction.String())
+	}
+}
+
 // A malformed Down annotation must not move statements into the Up migration.
 func TestMalformedAnnotations(t *testing.T) {
 	t.Parallel()
@@ -176,6 +197,7 @@ func TestMalformedAnnotations(t *testing.T) {
 		{line: "-- - +goose Down", hint: `use "-- +goose Down"`},
 		{line: "-- -- +goose Down", hint: `use "-- +goose Down"`},
 		{line: "--- +goose statementbegin", hint: `use "-- +goose StatementBegin"`},
+		{line: "--- +GOOSE down", hint: `use "-- +goose Down"`},
 		{line: "-- Down +goose", hint: `use "-- +goose Down"`},
 		{line: "-- Do+goosewn", hint: `use "-- +goose Down"`},
 		{line: "-- no transaction +goose", hint: `use "-- +goose NO TRANSACTION"`},
@@ -713,6 +735,16 @@ func TestParseAnnotation(t *testing.T) {
 		{
 			name:    "trailing comment - error",
 			input:   "-- +goose Down -- drop the table",
+			wantErr: true,
+		},
+		{
+			name:    "unknown annotation with mixed case marker",
+			input:   "-- +Goose notes",
+			wantErr: true,
+		},
+		{
+			name:    "duplicate mixed case markers",
+			input:   "-- +Goose +GOOSE Up",
 			wantErr: true,
 		},
 		{

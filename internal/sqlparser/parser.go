@@ -308,10 +308,13 @@ func parseAnnotation(line string) (annotation, bool, error) {
 	if !ok {
 		return "", false, nil
 	}
-	before, after, ok := strings.Cut(comment, annotationMarker)
-	if !ok {
+	// Only the marker can contain a plus sign in a valid annotation.
+	start := strings.IndexByte(comment, '+')
+	end := start + len(annotationMarker)
+	if start < 0 || end > len(comment) || !strings.EqualFold(comment[start:end], annotationMarker) {
 		return "", false, nil
 	}
+	before, after := comment[:start], comment[end:]
 
 	// Earlier versions removed the marker and all dash pairs, even in "-- Down +goose".
 	// Reject these misplaced markers so that Up cannot run the Down statements.
@@ -347,7 +350,7 @@ func parseAnnotation(line string) (annotation, bool, error) {
 	if cmd == "" {
 		return "", false, errEmptyAnnotation
 	}
-	if strings.Contains(cmd, annotationMarker) {
+	if strings.Contains(strings.ToLower(cmd), annotationMarker) {
 		return "", false, fmt.Errorf("%q contains multiple '+goose' annotations: %w", line, errInvalidAnnotation)
 	}
 	return "", false, fmt.Errorf("%q not supported: %w", cmd, errInvalidAnnotation)

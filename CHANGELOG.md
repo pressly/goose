@@ -11,6 +11,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Update dependencies. `modernc.org/libc` now matches the version `modernc.org/sqlite` requires
   (#1150)
+- **Breaking:** Goose now matches the `+goose` marker in any case. Check existing migrations
+  for comments such as `-- +GOOSE Down` before you upgrade. Goose now runs the statements
+  that follow this marker during `down` instead of `up`. Mixed case markers can also disable
+  transactions, change environment variable substitution, or cause validation errors for
+  unknown annotations.
 - **Breaking:** Goose rejects extra dashes and misplaced markers in annotations that earlier
   versions accepted, such as `---- +goose Down` and `-- Down +goose`. The error shows the
   correct annotation. Treating these lines as comments could make `up` run Down statements (#1210).
