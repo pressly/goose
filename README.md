@@ -318,6 +318,10 @@ Each migration file must have exactly one `-- +goose Up` annotation. The `-- +go
 is optional. If the file has both annotations, then the `-- +goose Up` annotation **must** come
 first.
 
+Use double quotes when you mention an annotation in a SQL comment, for example,
+`-- See "+goose Down" below.` Goose rejects unquoted examples such as `-- TODO +goose Down`
+to prevent rollback statements from running during `up`.
+
 Notice the annotations in the comments. Any statements following `-- +goose Up` will be executed as
 part of a forward migration, and any statements following `-- +goose Down` will be executed as part
 of a rollback.

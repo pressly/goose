@@ -305,16 +305,14 @@ const annotationMarker = "+goose"
 // parseAnnotation returns false for SQL and ordinary comments.
 func parseAnnotation(line string) (annotation, bool, error) {
 	comment, ok := strings.CutPrefix(strings.TrimSpace(line), "--")
+	if !ok || !strings.Contains(comment, "+") {
+		return "", false, nil
+	}
+	comment = strings.ToLower(comment)
+	before, after, ok := strings.Cut(comment, annotationMarker)
 	if !ok {
 		return "", false, nil
 	}
-	// Only the marker can contain a plus sign in a valid annotation.
-	start := strings.IndexByte(comment, '+')
-	end := start + len(annotationMarker)
-	if start < 0 || end > len(comment) || !strings.EqualFold(comment[start:end], annotationMarker) {
-		return "", false, nil
-	}
-	before, after := comment[:start], comment[end:]
 
 	// Earlier versions removed the marker and all dash pairs, even in "-- Down +goose".
 	// Reject these misplaced markers so that Up cannot run the Down statements.
@@ -344,16 +342,37 @@ func parseAnnotation(line string) (annotation, bool, error) {
 		return name, true, nil
 	}
 	if hasText {
-		// A comment such as "-- See +goose Up below." only mentions the marker.
-		return "", false, nil
+		if !hasUnquotedMarker(comment) {
+			return "", false, nil
+		}
+		return "", false, fmt.Errorf(`start annotations with "-- +goose" or put examples in double quotes: %w`, errInvalidAnnotation)
 	}
 	if cmd == "" {
 		return "", false, errEmptyAnnotation
 	}
-	if strings.Contains(strings.ToLower(cmd), annotationMarker) {
+	if strings.Contains(cmd, annotationMarker) {
 		return "", false, fmt.Errorf("%q contains multiple '+goose' annotations: %w", line, errInvalidAnnotation)
 	}
 	return "", false, fmt.Errorf("%q not supported: %w", cmd, errInvalidAnnotation)
+}
+
+// hasUnquotedMarker skips pairs of double quotes on this comment line.
+// An opening quote alone cannot hide an annotation.
+func hasUnquotedMarker(comment string) bool {
+	for {
+		text, rest, quoted := strings.Cut(comment, `"`)
+		if strings.Contains(text, annotationMarker) {
+			return true
+		}
+		if !quoted {
+			return false
+		}
+		var closed bool
+		_, comment, closed = strings.Cut(rest, `"`)
+		if !closed {
+			return strings.Contains(rest, annotationMarker)
+		}
+	}
 }
 
 func missingSemicolonError(state parserState, direction Direction, s string) error {

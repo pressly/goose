@@ -102,27 +102,33 @@ func TestCommentsMentioningAnnotations(t *testing.T) {
 	}{
 		{
 			name: "before Up",
-			sql:  "-- See +goose Up below.\n-- +goose Up\nSELECT 1;\n-- +goose Down\nSELECT 2;",
+			sql:  "-- See \"+goose Up\" below.\n-- +goose Up\nSELECT 1;\n-- +goose Down\nSELECT 2;",
 			up:   "SELECT 1;",
 			down: "SELECT 2;",
 		},
 		{
 			name: "before statements",
-			sql:  "-- +goose Up\n-- This uses +goose annotations.\nSELECT 1;\n-- +goose Down\n\t-- The +goose Down statement follows.\nSELECT 2;",
+			sql:  "-- +goose Up\n-- This uses \"+goose\" annotations.\nSELECT 1;\n-- +goose Down\n\t-- The \"+goose Down\" statement follows.\nSELECT 2;",
 			up:   "SELECT 1;",
 			down: "SELECT 2;",
 		},
 		{
 			name: "inside statements",
-			sql:  "-- +goose Up\nSELECT\n-- The +goose Up statement.\n1;\n-- +goose Down\nSELECT\n-- The +goose Down statement.\n2;",
-			up:   "SELECT\n-- The +goose Up statement.\n1;",
-			down: "SELECT\n-- The +goose Down statement.\n2;",
+			sql:  "-- +goose Up\nSELECT\n-- The \"+goose Up\" statement.\n1;\n-- +goose Down\nSELECT\n-- The \"+goose Down\" statement.\n2;",
+			up:   "SELECT\n-- The \"+goose Up\" statement.\n1;",
+			down: "SELECT\n-- The \"+goose Down\" statement.\n2;",
 		},
 		{
 			name: "inside StatementBegin",
-			sql:  "-- +goose Up\n-- +goose StatementBegin\nSELECT 1;\n-- This mentions +goose StatementEnd.\nSELECT 2;\n-- +goose StatementEnd\n-- +goose Down\nSELECT 3;",
-			up:   "SELECT 1;\n-- This mentions +goose StatementEnd.\nSELECT 2;",
+			sql:  "-- +goose Up\n-- +goose StatementBegin\nSELECT 1;\n-- This mentions \"+goose StatementEnd\".\nSELECT 2;\n-- +goose StatementEnd\n-- +goose Down\nSELECT 3;",
+			up:   "SELECT 1;\n-- This mentions \"+goose StatementEnd\".\nSELECT 2;",
 			down: "SELECT 3;",
+		},
+		{
+			name: "multiple quoted examples",
+			sql:  "-- Compare \"-- +goose Up\" and \"+goose Down\".\n-- +goose Up\nSELECT 1;\n-- +goose Down\nSELECT 2;",
+			up:   "SELECT 1;",
+			down: "SELECT 2;",
 		},
 		{
 			name: "trailing dashes",
@@ -192,6 +198,16 @@ func TestMalformedAnnotations(t *testing.T) {
 		line string
 		hint string
 	}{
+		{line: "-- 1+1 +GOOSE Down", hint: "double quotes"},
+		{line: "-- Down +GOOSE", hint: `use "-- +goose Down"`},
+		{line: "\t-- +GOOSE Down", hint: "leading whitespace"},
+		{line: "-- TODO +goose Down", hint: "double quotes"},
+		{line: "-- See +goose Up below.", hint: "double quotes"},
+		{line: "-- Some text +goose", hint: "double quotes"},
+		{line: `-- See "+goose Down`, hint: "double quotes"},
+		{line: `-- See "+goose Up" and +goose Down`, hint: "double quotes"},
+		{line: `-- See +goose Up and "+goose Down"`, hint: "double quotes"},
+		{line: "-- All goose .sql files are expected to have a -- +goose Up annotation.", hint: "double quotes"},
 		{line: "--- +goose Down", hint: `use "-- +goose Down"`},
 		{line: "---- +goose Down", hint: `use "-- +goose Down"`},
 		{line: "-- - +goose Down", hint: `use "-- +goose Down"`},
@@ -738,6 +754,10 @@ func TestParseAnnotation(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:  "quoted mixed case marker",
+			input: `-- See "+Goose Down" below.`,
+		},
+		{
 			name:    "unknown annotation with mixed case marker",
 			input:   "-- +Goose notes",
 			wantErr: true,
@@ -749,7 +769,7 @@ func TestParseAnnotation(t *testing.T) {
 		},
 		{
 			name:  "ordinary comment",
-			input: "-- See +goose Up below.",
+			input: "-- See \"+goose Up\" below.",
 		},
 	}
 

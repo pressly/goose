@@ -14,17 +14,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Breaking:** Goose now matches the `+goose` marker in any case. Check existing migrations
   for comments such as `-- +GOOSE Down` before you upgrade. Goose now runs the statements
   that follow this marker during `down` instead of `up`. Mixed case markers can also disable
-  transactions, change environment variable substitution, or cause validation errors for
-  unknown annotations.
+  transactions or change environment variable substitution. Goose now rejects unknown,
+  duplicate, or indented annotations with mixed case markers (#1213).
 - **Breaking:** Goose rejects extra dashes and misplaced markers in annotations that earlier
   versions accepted, such as `---- +goose Down` and `-- Down +goose`. The error shows the
   correct annotation. Treating these lines as comments could make `up` run Down statements (#1210).
 
 ### Fixed
 
-- `goose init` creates a migration that passes `validate` and `up`. A comment that mentions
-  `+goose` after other text, such as `-- See +goose Up below.`, is now an ordinary comment
-  instead of an `invalid annotation` error (#1137, #1209)
+- `goose init` now quotes annotation examples so that the generated migration passes
+  `validate` and `up`. In older files, remove the explanatory comments or put double quotes
+  around each example, as in `-- See "+goose Up" below.` (#1137, #1209, #1210)
 
 ### Removed
 

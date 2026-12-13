@@ -18,6 +18,8 @@ func TestInitMigrationParses(t *testing.T) {
 	require.Len(t, files, 1)
 	data, err := os.ReadFile(files[0])
 	require.NoError(t, err)
+	require.Contains(t, string(data), `"-- +goose Up"`)
+	require.Contains(t, string(data), `"-- +goose Down"`)
 
 	for direction, want := range map[sqlparser.Direction]string{
 		sqlparser.DirectionUp:   "SELECT 'up SQL query';",
