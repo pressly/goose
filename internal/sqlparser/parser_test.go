@@ -137,8 +137,8 @@ func TestCommentsMentioningAnnotations(t *testing.T) {
 			down: "SELECT 2;",
 		},
 		{
-			name: "marker case",
-			sql:  "-- +GOOSE NO TRANSACTION\n-- +goose Up\n-- +Goose Down\nSELECT 1;\n-- +goose Down\nSELECT 2;",
+			name: "mixed case markers",
+			sql:  "-- +GOOSE Up\nSELECT 1;\n-- +Goose down\nSELECT 2;",
 			up:   "SELECT 1;",
 			down: "SELECT 2;",
 		},
@@ -166,6 +166,27 @@ func TestCommentsMentioningAnnotations(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func TestMixedCaseMigrationOptions(t *testing.T) {
+	t.Setenv("GOOSE_TEST_VALUE", "expanded")
+	sql := `-- +Goose NO TRANSACTION
+-- +goose Up
+-- +GOOSE ENVSUB ON
+SELECT '${GOOSE_TEST_VALUE}';
+-- +gOoSe ENVSUB OFF
+-- +goose Down
+SELECT '${GOOSE_TEST_VALUE}';`
+
+	for direction, want := range map[Direction]string{
+		DirectionUp:   "SELECT 'expanded';",
+		DirectionDown: "SELECT '${GOOSE_TEST_VALUE}';",
+	} {
+		stmts, useTx, err := ParseSQLMigration(strings.NewReader(sql), direction, false)
+		require.NoError(t, err, direction.String())
+		require.False(t, useTx, direction.String())
+		require.Equal(t, []string{want}, stmts, direction.String())
 	}
 }
 
@@ -214,6 +235,9 @@ func TestMalformedAnnotations(t *testing.T) {
 		line string
 		hint string
 	}{
+		{line: "-- 1+1 +GOOSE Down", hint: "double quotes"},
+		{line: "-- Down +GOOSE", hint: `use "-- +goose Down"`},
+		{line: "\t-- +GOOSE Down", hint: "leading whitespace"},
 		{line: "-- TODO +goose Down", hint: "double quotes"},
 		{line: "-- See +goose Up below.", hint: "double quotes"},
 		{line: "-- Some text +goose", hint: "double quotes"},
@@ -226,6 +250,7 @@ func TestMalformedAnnotations(t *testing.T) {
 		{line: "-- - +goose Down", hint: `use "-- +goose Down"`},
 		{line: "-- - - +goose Down", hint: `use "-- +goose Down"`},
 		{line: "--- +goose statementbegin", hint: `use "-- +goose StatementBegin"`},
+		{line: "--- +GOOSE down", hint: `use "-- +goose Down"`},
 		{line: "-- Down +goose", hint: `use "-- +goose Down"`},
 		{line: "-- ENVSUB ON +goose", hint: `use "-- +goose ENVSUB ON"`},
 		{line: "-- -- ENVSUB OFF +goose", hint: `use "-- +goose ENVSUB OFF"`},
@@ -765,6 +790,20 @@ func TestParseAnnotation(t *testing.T) {
 		{
 			name:    "trailing comment - error",
 			input:   "-- +goose Down -- drop the table",
+			wantErr: true,
+		},
+		{
+			name:  "quoted mixed case marker",
+			input: `-- See "+Goose Down" below.`,
+		},
+		{
+			name:    "unknown annotation with mixed case marker",
+			input:   "-- +Goose notes",
+			wantErr: true,
+		},
+		{
+			name:    "duplicate mixed case markers",
+			input:   "-- +Goose +GOOSE Up",
 			wantErr: true,
 		},
 		{

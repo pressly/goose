@@ -305,9 +305,10 @@ const annotationMarker = "+goose"
 // parseAnnotation returns false for SQL and ordinary comments.
 func parseAnnotation(line string) (annotation, bool, error) {
 	comment, ok := strings.CutPrefix(strings.TrimSpace(line), "--")
-	if !ok {
+	if !ok || !strings.Contains(comment, "+") {
 		return "", false, nil
 	}
+	comment = strings.ToLower(comment)
 	before, after, ok := strings.Cut(comment, annotationMarker)
 	if !ok {
 		return "", false, nil
