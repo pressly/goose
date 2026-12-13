@@ -17,9 +17,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- `goose init` creates a migration that passes `validate` and `up`. A comment that mentions
-  `+goose` after other text, such as `-- See +goose Up below.`, is now an ordinary comment
-  instead of an `invalid annotation` error (#1137, #1209)
+- `goose init` now quotes annotation examples so that the generated migration passes
+  `validate` and `up`. In older files, remove the explanatory comments or put double quotes
+  around each example, as in `-- See "+goose Up" below.` (#1137, #1209, #1210)
 
 ### Removed
 

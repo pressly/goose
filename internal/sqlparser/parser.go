@@ -341,8 +341,10 @@ func parseAnnotation(line string) (annotation, bool, error) {
 		return name, true, nil
 	}
 	if hasText {
-		// A comment such as "-- See +goose Up below." only mentions the marker.
-		return "", false, nil
+		if !hasUnquotedMarker(comment) {
+			return "", false, nil
+		}
+		return "", false, fmt.Errorf(`start annotations with "-- +goose" or put examples in double quotes: %w`, errInvalidAnnotation)
 	}
 	if cmd == "" {
 		return "", false, errEmptyAnnotation
@@ -351,6 +353,25 @@ func parseAnnotation(line string) (annotation, bool, error) {
 		return "", false, fmt.Errorf("%q contains multiple '+goose' annotations: %w", line, errInvalidAnnotation)
 	}
 	return "", false, fmt.Errorf("%q not supported: %w", cmd, errInvalidAnnotation)
+}
+
+// hasUnquotedMarker skips pairs of double quotes on this comment line.
+// An opening quote alone cannot hide an annotation.
+func hasUnquotedMarker(comment string) bool {
+	for {
+		text, rest, quoted := strings.Cut(comment, `"`)
+		if strings.Contains(text, annotationMarker) {
+			return true
+		}
+		if !quoted {
+			return false
+		}
+		var closed bool
+		_, comment, closed = strings.Cut(rest, `"`)
+		if !closed {
+			return strings.Contains(rest, annotationMarker)
+		}
+	}
 }
 
 func missingSemicolonError(state parserState, direction Direction, s string) error {
