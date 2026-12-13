@@ -3,18 +3,19 @@ title: Environment variables
 description: Set CLI defaults with environment variables or a .env file.
 ---
 
-The `goose` command reads these environment variables. A command line argument or flag has
-priority over the variable.
+Use environment variables to set connection details and CLI options. If you set `GOOSE_DRIVER`
+or `GOOSE_DBSTRING`, omit the corresponding argument. goose inserts each value into the argument
+list, so duplicate arguments can cause a command error.
 
 | Variable | Replaces | Function |
 | --- | --- | --- |
 | `GOOSE_DRIVER` | The `DRIVER` argument | The database driver, for example `postgres`. |
 | `GOOSE_DBSTRING` | The `DBSTRING` argument | The connection string. |
-| `GOOSE_MIGRATION_DIR` | The `-dir` flag | The directory with the migration files. The default is the current directory. |
+| `GOOSE_MIGRATION_DIR` | The `-dir` flag | The migration directory. See [directory defaults](/goose/reference/commands/#flags). |
 | `GOOSE_TABLE` | The `-table` flag | The name of the version table. The default is `goose_db_version`. |
-| `NO_COLOR` | The `-no-color` flag | Print without color. |
+| `NO_COLOR` | The `-no-color` flag | Set to `true` to disable color. |
 
-With the first three variables set, you give only the command:
+Set the first three variables to run `goose status` without arguments.
 
 ```shell
 export GOOSE_DRIVER=sqlite3
@@ -26,7 +27,7 @@ goose status
 
 ## Print the values
 
-`goose env` prints the value that goose uses for each variable:
+`goose env` prints the environment settings, including the connection string. Keep passwords out of shared logs.
 
 ```shell
 goose env

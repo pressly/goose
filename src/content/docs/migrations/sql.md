@@ -9,16 +9,17 @@ read the file. These comments are [annotations](/goose/reference/annotations/).
 ## Create the file
 
 ```shell
-goose -dir migrations create create_users sql
+mkdir migrations
+goose -dir migrations -s create create_users sql
 ```
 
 ```text frame="terminal" title="Output"
-2026/12/12 15:04:33 Created new file: migrations/20261212140433_create_users.sql
+2026/12/13 12:34:19 Created new file: migrations/00001_create_users.sql
 ```
 
 goose writes a template into the new file:
 
-```sql title="migrations/20261212140433_create_users.sql"
+```sql title="migrations/00001_create_users.sql"
 -- +goose Up
 SELECT 'up SQL query';
 
@@ -26,9 +27,8 @@ SELECT 'up SQL query';
 SELECT 'down SQL query';
 ```
 
-The `create` command does not connect to the database. Add the `-s` flag to get a sequential
-number such as `00001` in place of the timestamp. See
-[Version numbers](/goose/concepts/how-goose-works/#version-numbers).
+The `create` command needs no database. The `-s` flag assigns a
+[sequential version](/goose/concepts/versioning/). Without it, goose uses a timestamp.
 
 ## The Up and Down parts
 
@@ -129,27 +129,27 @@ replacement is off by default. Turn it on with `-- +goose ENVSUB ON`:
 ```sql title="migrations/00004_seed_admin.sql" {2,4}
 -- +goose Up
 -- +goose ENVSUB ON
-INSERT INTO users (name) VALUES ('${ADMIN_NAME:-admin}');
+INSERT INTO users (id, name) VALUES (1, '${ADMIN_NAME:-admin}');
 -- +goose ENVSUB OFF
 
 -- +goose Down
-DELETE FROM users;
+DELETE FROM users WHERE id = 1;
 ```
 
 `${ADMIN_NAME:-admin}` uses the value of `ADMIN_NAME`. If the variable is not set, it uses
 `admin`.
 
 ```shell
-ADMIN_NAME=mike goose up
+ADMIN_NAME=mike goose -dir migrations sqlite3 app.db up
 sqlite3 app.db "SELECT id, name FROM users"
 ```
 
 ```text frame="terminal" title="Output"
-2026/12/12 15:02:42 OK   00001_create_users.sql (403.58µs)
-2026/12/12 15:02:42 OK   00002_users_updated_at.sql (402.54µs)
-2026/12/12 15:02:42 OK   00003_vacuum.sql (890.63µs)
-2026/12/12 15:02:42 OK   00004_seed_admin.sql (386.17µs)
-2026/12/12 15:02:42 goose: successfully migrated database to version: 4
+2026/12/13 12:34:20 OK   00001_create_users.sql (569.17µs)
+2026/12/13 12:34:20 OK   00002_users_updated_at.sql (514.58µs)
+2026/12/13 12:34:20 OK   00003_vacuum.sql (1.2ms)
+2026/12/13 12:34:20 OK   00004_seed_admin.sql (408.96µs)
+2026/12/13 12:34:20 goose: successfully migrated database to version: 4
 1|mike
 ```
 

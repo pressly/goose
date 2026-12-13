@@ -9,8 +9,7 @@ goose [flags] DRIVER DBSTRING COMMAND
 
 - `DRIVER` is the database type, for example `postgres` or `sqlite3`. See [Drivers](#drivers).
 - `DBSTRING` is the connection string for that database.
-- [Flags](#flags) come before the command. goose reads all text after the command as arguments of
-  the command.
+- The examples put [flags](#flags) before the driver or command.
 
 The examples use three migration files and these
 [environment variables](/goose/reference/environment-variables/).
@@ -36,6 +35,7 @@ goose status
 | [`reset`](#reset) | Reverse all migrations. |
 | [`status`](#status) | Show which migrations are applied and which are pending. |
 | [`version`](#version) | Print the database version. |
+| [`init`](#init) | Create a directory and a starter SQL migration. |
 | [`create NAME [sql\|go]`](#create) | Create a migration file. |
 | [`fix`](#fix) | Rename timestamp versions to sequential versions. |
 | [`validate`](#validate) | Check the migration files without a database. |
@@ -192,6 +192,16 @@ To print the version of the goose program itself, use `goose -version`.
 
 These commands do not connect to the database. They need no driver and no connection string.
 
+### init
+
+Run `goose init` in a new project. It creates `migrations` and a timestamped SQL file.
+Use `-dir` to specify another directory. The directory must not already exist.
+
+:::note
+If `validate` reports an invalid annotation in the starter file, remove the introductory comments.
+Keep the line that starts with `-- +goose Up` and replace the sample SQL.
+:::
+
 ### create
 
 Create a migration file from a template. The type is `sql` or `go`.
@@ -266,13 +276,13 @@ NO_COLOR="false"
 
 ## Flags
 
-Put flags before the driver or before the command.
+The CLI accepts flags before or after the command.
 
 | Flag | Function |
 | --- | --- |
-| `-dir string` | The directory with the migration files. The default is the current directory. |
+| `-dir string` | The migration directory. The default is `migrations` for `init` and the current directory for other commands. |
 | `-table string` | The name of the version table. The default is `goose_db_version`. |
-| `-s` | `create` uses a sequential number for the new file. |
+| `-s` | `init` and `create` use sequential numbers. |
 | `-allow-missing` | Apply [migrations that arrive out of order](/goose/concepts/out-of-order/). |
 | `-no-versioning` | Run the migrations in file order and do not use the version table. |
 | `-timeout duration` | The maximum time for the queries to run, for example `1h13m`. |

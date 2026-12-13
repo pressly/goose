@@ -126,7 +126,7 @@ removes it:
 | `no_mysql` | MySQL, MariaDB, TiDB, and StarRocks |
 | `no_sqlite3` | SQLite |
 | `no_clickhouse` | ClickHouse |
-| `no_mssql` | Microsoft SQL Server |
+| `no_mssql` | Microsoft SQL Server and Azure SQL |
 | `no_azuresql` | Azure SQL |
 | `no_libsql` | Turso |
 | `no_vertica` | Vertica |
