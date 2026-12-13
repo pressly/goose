@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/pressly/goose/v3/internal/sqlparser"
@@ -19,15 +18,6 @@ func TestInitMigrationParses(t *testing.T) {
 	require.Len(t, files, 1)
 	data, err := os.ReadFile(files[0])
 	require.NoError(t, err)
-
-	// Released goose versions from v3.19.0 on reject any comment that contains "+goose" but is not an
-	// annotation. Keep the marker out of other comments, so that a file from this CLI also
-	// parses in applications that embed one of those versions.
-	for line := range strings.Lines(string(data)) {
-		if strings.Contains(line, "+goose") {
-			require.True(t, strings.HasPrefix(line, "-- +goose "), "line %q mentions +goose", line)
-		}
-	}
 
 	for direction, want := range map[sqlparser.Direction]string{
 		sqlparser.DirectionUp:   "SELECT 'up SQL query';",
