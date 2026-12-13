@@ -30,6 +30,7 @@ var (
 	dir          = flags.String("dir", DefaultMigrationDir, "directory with migration files, (GOOSE_MIGRATION_DIR env variable supported)")
 	table        = flags.String("table", "", "migrations table name")
 	verbose      = flags.Bool("v", false, "enable verbose mode")
+	allDocs      = flags.Bool("all", false, "print all topics with goose docs")
 	help         = flags.Bool("h", false, "print help")
 	versionFlag  = flags.Bool("version", false, "print version")
 	certfile     = flags.String("certfile", "", "file path to root CA's certificates in pem format (only support on mysql)")
@@ -72,6 +73,38 @@ func main() {
 		return
 	}
 
+	args := flags.Args()
+
+	if *help || (len(args) == 1 && args[0] == "help") {
+		flags.Usage()
+		return
+	}
+
+	if len(args) == 0 {
+		flags.Usage()
+		os.Exit(1)
+	}
+
+	// Offline commands do not need the environment file or a database.
+	if *allDocs && args[0] != "docs" {
+		fmt.Fprintln(os.Stderr, "-all requires goose docs")
+		os.Exit(1)
+	}
+	switch args[0] {
+	case "docs":
+		if err := printDocs(args[1:], *allDocs); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	case "skill":
+		if err := runSkill(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	switch *envFile {
 	case "":
 		// Best effort to load default .env file
@@ -94,18 +127,6 @@ func main() {
 
 	// The order of precedence should be: flag > env variable > default value.
 	goose.SetTableName(firstNonEmpty(*table, envConfig.table, goose.DefaultTablename))
-
-	args := flags.Args()
-
-	if *help {
-		flags.Usage()
-		return
-	}
-
-	if len(args) == 0 {
-		flags.Usage()
-		os.Exit(1)
-	}
 
 	// The -dir option has not been set, check whether the env variable is set
 	// before defaulting to ".".
@@ -310,6 +331,12 @@ Options:
 `
 
 	usageCommands = `
+Offline help:
+    docs [TOPIC]         List topics or print one Markdown page
+    docs search QUERY    Show the first match in each topic
+    docs -all            Print all Markdown pages
+    skill [install]      Print the agent skill or install it in this project
+
 Commands:
     up                   Migrate the DB to the most recent version available
     up-by-one            Migrate the DB up by 1

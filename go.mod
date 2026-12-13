@@ -10,6 +10,7 @@ require (
 	github.com/mfridman/interpolate v0.2.0
 	github.com/mfridman/xflag v0.1.0
 	github.com/microsoft/go-mssqldb v1.12.0
+	github.com/pressly/goose/src/content v0.0.0-20261213152136-83f99647eb81
 	github.com/stretchr/testify v1.12.1
 	github.com/tursodatabase/libsql-client-go v0.0.0-20260528064733-9d5d30a29a60
 	github.com/vertica/vertica-sql-go v1.4.0
