@@ -3,10 +3,39 @@ title: AI agents and LLMs
 description: Give a coding agent the goose docs and rules for writing migrations.
 ---
 
-Use the Markdown docs to give a coding agent examples. Add migration rules to your repository
-so the agent can check its changes.
+Give a coding agent the migration rules and examples that come with your installed version of goose.
+Run `goose -h` to check for [offline help](/goose/reference/commands/#offline-help).
 
-## Docs as Markdown
+## Use the skill from the binary
+
+If your agent reads `AGENTS.md` or `CLAUDE.md`, add a short instruction to that file.
+
+```markdown title="AGENTS.md"
+Before you edit database migrations, run `goose skill`.
+Follow the project conventions in the migrations directory.
+```
+
+The agent gets the current skill each time it runs the command.
+It can read individual pages without internet access.
+
+```shell
+goose docs reference/annotations
+goose docs databases/postgres
+```
+
+## Install a project skill
+
+If your agent discovers skills in `.agents/skills`, you can install a copy instead.
+Run this command from the project root.
+
+```shell
+goose skill install
+```
+
+Goose leaves an existing skill unchanged. After an upgrade, compare `goose skill` with
+`.agents/skills/goose-migrations/SKILL.md`. Keep any project rules when you update the file.
+
+## Use the website without the CLI
 
 Each page has a Markdown version. Add `.md` to the page path:
 
@@ -28,34 +57,6 @@ There are also two files that follow the [llms.txt](https://llmstxt.org) convent
 An agent that can read URLs needs only the first file. Use the second file when you want to put the
 full docs into the context of a model.
 
-## Rules for a coding agent
-
-Coding agents read a rules file in your repository, such as `AGENTS.md` or `CLAUDE.md`. Add this
-section to that file. Change `migrations` if your migrations are in a different directory.
-
-```markdown title="AGENTS.md"
-## Database migrations
-
-This project uses goose for database migrations.
-Docs: https://pressly.github.io/goose/llms.txt
-
-- To make a migration, run `goose -dir migrations create <name> sql`.
-  Do not write the version in the file name by hand.
-- Do not edit or delete a migration that is merged or applied. goose records
-  the version of each applied migration and does not run a changed file again.
-  Add a new migration.
-- Start each SQL migration with `-- +goose Up`. Add a `-- +goose Down` section
-  that reverses the change.
-- Put a statement that contains semicolons, such as a function body, between
-  `-- +goose StatementBegin` and `-- +goose StatementEnd`.
-- goose runs each migration in a transaction. For statements that cannot run in
-  a transaction, add `-- +goose NO TRANSACTION` at the top of the file.
-- After you add or change a migration, run `goose -dir migrations validate`.
-  It checks the files and needs no database.
-- Do not run `up`, `down`, `redo`, or `reset` against a shared or production
-  database unless you are asked to.
-```
-
 ## Let the agent check its work
 
 `validate` reads the migration files and reports the first problem. It does not connect to a
@@ -67,6 +68,7 @@ goose -dir migrations validate
 
 If the files pass, `validate` prints nothing and exits with code `0`.
 If a file fails, it prints the cause and exits with code `1`.
+Test the SQL on a disposable database. Validation checks the migration format only.
 
 ## Run goose without flags
 

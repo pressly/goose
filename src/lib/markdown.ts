@@ -95,10 +95,26 @@ function clean(body: string): string {
 	);
 }
 
-/** A page as one Markdown document. */
-export function toMarkdown(doc: Doc): string {
+function heading(doc: Doc): string[] {
 	const head = [`# ${doc.data.title}`, ''];
 	if (doc.data.description) head.push(`> ${doc.data.description}`, '');
+	return head;
+}
+
+/** Format local links before clean() converts them to website URLs. */
+export function toOfflineMarkdown(doc: Doc): string {
+	const body = (doc.body ?? '').replace(
+		/\[([^\]]+)\]\(\/goose\/([^)#]*)(?:#[^)]*)?\)/g,
+		(_, label: string, path: string) => `${label} (\`goose docs ${path.replace(/\/$/, '') || 'index'}\`)`
+	);
+	return `${heading(doc).join('\n')}\n${clean(body)}\n`
+		.replace(/^ +\t/gm, '    ')
+		.replace(/[ \t]+$/gm, '');
+}
+
+/** A page as one Markdown document. */
+export function toMarkdown(doc: Doc): string {
+	const head = heading(doc);
 	const facts = [`Source: ${pageUrl(doc.id)}`];
 	if (isPost(doc) && doc.data.date) {
 		facts.push(`Published: ${doc.data.date.toISOString().slice(0, 10)}`);
