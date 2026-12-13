@@ -73,7 +73,7 @@ func snakeCase(str string) string {
 			b.WriteByte('_')
 		}
 	}
-	if stateMachine == idle {
+	if stateMachine == idle || stateMachine == delimiter {
 		return string(bytes.TrimSuffix(b.Bytes(), []byte{'_'}))
 	}
 	return b.String()
