@@ -166,6 +166,7 @@ func TestAnnotationNearMisses(t *testing.T) {
 		{name: "four dashes", up: "---- +goose Up", down: "-- +goose Down"},
 		{name: "spaced dashes", up: "-- +goose Up", down: "-- - +goose Down"},
 		{name: "trailing dashes", up: "-- +goose Up --", down: "-- +goose Down --"},
+		{name: "uppercase marker", up: "-- +GOOSE Up", down: "-- +Goose Down"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -703,6 +704,16 @@ func Test_extractAnnotation(t *testing.T) {
 		{
 			name:    "trailing comment - error",
 			input:   "-- +goose Down -- drop the table",
+			wantErr: true,
+		},
+		{
+			name:  "uppercase marker",
+			input: "-- +GOOSE StatementBegin",
+			want:  annotationStatementBegin,
+		},
+		{
+			name:    "multiple +goose annotations in mixed case - error",
+			input:   "-- +goose +GOOSE Up",
 			wantErr: true,
 		},
 		{

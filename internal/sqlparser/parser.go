@@ -309,7 +309,7 @@ const annotationMarker = "+goose"
 
 // cutAnnotation reports whether line is an annotation comment and returns the text after the
 // "+goose" marker. A line is an annotation comment when it starts with "--" and the first text
-// after the dashes and whitespace is the marker. A comment that only mentions the
+// after the dashes and whitespace is the marker, in any case. A comment that only mentions the
 // marker later, such as "-- See +goose Up below.", is an ordinary comment.
 //
 // All dashes are skipped, not only the first two, so that a typo such as "--- +goose Down" is
@@ -320,8 +320,10 @@ func cutAnnotation(line string) (string, bool) {
 		return "", false
 	}
 	s = strings.TrimLeftFunc(s, func(r rune) bool { return r == '-' || unicode.IsSpace(r) })
-	rest, ok := strings.CutPrefix(s, annotationMarker)
-	return rest, ok
+	if len(s) < len(annotationMarker) || !strings.EqualFold(s[:len(annotationMarker)], annotationMarker) {
+		return "", false
+	}
+	return s[len(annotationMarker):], true
 }
 
 // extractAnnotation extracts the annotation from the line.
@@ -341,7 +343,7 @@ func extractAnnotation(line string) (annotation, error) {
 	// Remove any other "--", as earlier versions did, so that "-- +goose Up --" stays valid.
 	cmd = strings.ReplaceAll(cmd, "--", "")
 
-	if strings.Contains(cmd, annotationMarker) {
+	if strings.Contains(strings.ToLower(cmd), annotationMarker) {
 		return "", fmt.Errorf("%q contains multiple '+goose' annotations: %w", line, errInvalidAnnotation)
 	}
 
