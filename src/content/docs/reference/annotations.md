@@ -1,6 +1,6 @@
 ---
 title: SQL file annotations
-description: Reference for the annotation comments in a goose SQL migration file. Each annotation, the parsing rules, and the error for each mistake.
+description: Look up SQL annotations, syntax rules, and parser errors.
 ---
 
 An annotation is a SQL comment that starts with `-- +goose`. Annotations tell goose how to read a

@@ -1,11 +1,9 @@
 ---
 title: In CI
-description: Check goose migrations in CI. Validate the files, apply them to an empty database, test the Down parts, and apply migrations in a deploy job.
+description: Validate files and test migrations in GitHub Actions before deployment.
 ---
 
-A migration that fails in production is expensive. CI can find most problems before the merge.
-This page shows three checks and a deploy step. The examples use GitHub Actions and Postgres, but
-the commands are the same in each CI system.
+Check migrations before you merge them. This example uses GitHub Actions and Postgres.
 
 ## What to check
 

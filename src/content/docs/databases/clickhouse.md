@@ -1,11 +1,10 @@
 ---
 title: ClickHouse
-description: Use goose with ClickHouse. Connection strings, the version table, failed migrations without a rollback, Down migrations, and clusters.
+description: Connect to ClickHouse and plan for partial failures and clusters.
 ---
 
-goose works with ClickHouse through the
-[clickhouse-go](https://github.com/ClickHouse/clickhouse-go) v2 driver. This page covers the parts
-that are specific to ClickHouse.
+goose connects to ClickHouse with the
+[clickhouse-go](https://github.com/ClickHouse/clickhouse-go) v2 driver.
 
 ## Connect
 

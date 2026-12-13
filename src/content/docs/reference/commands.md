@@ -1,6 +1,6 @@
 ---
 title: Commands
-description: Reference for the goose CLI. Each command with its arguments and real output, all flags, and the supported database drivers.
+description: Look up goose CLI commands, flags, and database drivers.
 ---
 
 ```text
@@ -12,8 +12,8 @@ goose [flags] DRIVER DBSTRING COMMAND
 - [Flags](#flags) come before the command. goose reads all text after the command as arguments of
   the command.
 
-You can set the driver, the connection string, and the migrations directory with
-[environment variables](/goose/reference/environment-variables/). The command is then short:
+The examples use three migration files and these
+[environment variables](/goose/reference/environment-variables/).
 
 ```shell
 export GOOSE_DRIVER=sqlite3
@@ -22,8 +22,6 @@ export GOOSE_MIGRATION_DIR=migrations
 
 goose status
 ```
-
-The examples on this page use these three variables and a directory with three migrations.
 
 ## Summary
 
@@ -320,8 +318,8 @@ goose -no-versioning -dir seed up
 | `vertica` | Vertica. Deprecated. | `github.com/vertica/vertica-sql-go` |
 | `spanner` | Google Cloud Spanner | Not in the binary. |
 
-Run `goose -h` to see an example connection string for each driver. Each database has a page in
-the Databases group, and [More databases](/goose/databases/more/) covers the others.
+Run `goose -h` for example connection strings.
+See [All databases and drivers](/goose/databases/more/) for Go dialects.
 
 For the `mysql` driver, goose adds `parseTime=true` to the connection string. For `tidb` and
 `starrocks`, add `parseTime=true` yourself.
@@ -331,4 +329,8 @@ goose has a Spanner dialect, but the `goose` binary has no Spanner driver. For S
 [library](/goose/reference/provider/) with `goose.DialectSpanner` and your own driver.
 :::
 
-A [smaller binary](/goose/installation/#build-a-smaller-binary) has only the drivers that you select at build time.
+## Related pages
+
+- [Build a smaller binary](/goose/installation/#build-a-smaller-binary)
+- [CLI environment variables](/goose/reference/environment-variables/)
+- [SQL file annotations](/goose/reference/annotations/)

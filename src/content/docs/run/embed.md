@@ -1,13 +1,10 @@
 ---
 title: Embedded in a Go binary
-description: Embed SQL migration files in your Go program with go:embed and apply them at startup with the goose provider.
+description: Embed SQL files with go:embed and run migrations when your application starts.
 ---
 
-You can put your migration files inside your Go binary. The program then applies its own
-migrations when it starts. You deploy one file, and the schema always agrees with the code.
-
-This page builds a small program that does this. It uses SQLite, so you can run it with no
-database server.
+Embed SQL migrations in your Go binary to deploy a single file. This example applies the
+migrations at startup and uses SQLite, so you can run it without a database server.
 
 ## The layout
 

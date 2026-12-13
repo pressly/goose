@@ -54,7 +54,7 @@ The build also writes a Markdown version of the docs. `src/lib/markdown.ts` hold
 Run each command that a page shows, and copy the real output. Build goose from the `main` branch
 for this. Do not write output from memory. If you cannot run something, show no output for it.
 
-The sidebar groups follow the tasks of a reader: Start, Concepts, Write migrations, Run
+The sidebar groups follow the tasks of a reader: Start, Write migrations, Run
 migrations, Databases, Reference, Guides. A task page explains one task. A Reference page lists
 facts. Link to a page that has the detail; do not repeat it.
 

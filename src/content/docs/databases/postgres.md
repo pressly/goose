@@ -1,10 +1,10 @@
 ---
 title: Postgres
-description: Use goose with PostgreSQL. Connection strings, the version table, schema changes that roll back, functions, concurrent indexes, lock timeouts, and the library.
+description: Connect to Postgres, create indexes concurrently, and set lock timeouts.
 ---
 
-goose works with PostgreSQL through the [pgx](https://github.com/jackc/pgx) driver. This page
-covers the parts that are specific to Postgres. The output on this page comes from Postgres 17.
+goose connects to PostgreSQL with [pgx](https://github.com/jackc/pgx).
+The examples use Postgres 17.
 
 ## Connect
 

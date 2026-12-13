@@ -1,10 +1,10 @@
 ---
 title: SQL migrations
-description: Write a SQL migration file for goose. The Up and Down parts, statements that contain semicolons, migrations without a transaction, and environment variables.
+description: Write Up and Down sections and handle transactions and multi-statement blocks.
 ---
 
-A SQL migration is a plain `.sql` file. Comments that start with `-- +goose` tell goose how to
-read the file. These comments are called annotations.
+A SQL migration is a `.sql` file. Comments that start with `-- +goose` tell goose how to
+read the file. These comments are [annotations](/goose/reference/annotations/).
 
 ## Create the file
 

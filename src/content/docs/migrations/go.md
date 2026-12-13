@@ -1,13 +1,10 @@
 ---
 title: Go migrations
-description: Write a goose migration as a Go function, register it, and run it from your own binary.
+description: Register Go functions as migrations and compile them into your application.
 ---
 
-A Go migration is a Go function that goose calls with a database transaction. Use one when plain
-SQL is not sufficient, for example to change data with application logic.
-
-Use [SQL migrations](/goose/migrations/sql/) for schema changes. SQL files are easier to review,
-and the `goose` command can run them directly.
+Use a Go migration when a change needs application logic. For schema changes, the CLI can
+run [SQL migrations](/goose/migrations/sql/) directly.
 
 ## What is different from SQL migrations
 
@@ -20,8 +17,7 @@ function is not in that binary:
 2026/12/12 14:59:02 goose run: ERROR migrations/00003_backfill_email.go: failed to run Go migration: Go functions must be registered and built into a custom binary (see https://github.com/pressly/goose/tree/master/examples/go-migrations)
 ```
 
-To run Go migrations, compile them into your own program and call the goose library. This page
-shows how.
+Compile Go migrations into your program and call the goose library.
 
 ## Create the file
 

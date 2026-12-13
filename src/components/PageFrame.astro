@@ -116,6 +116,8 @@ const keepNav = inBlog ? undefined : 'mk-nav';
 			}
 		}
 		if (!current) return;
+		const group = current.closest('details');
+		if (group) group.open = true;
 		const box = nav.getBoundingClientRect();
 		const item = current.getBoundingClientRect();
 		if (item.top < box.top + 8) nav.scrollTop -= box.top + 8 - item.top;

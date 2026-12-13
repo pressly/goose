@@ -1,19 +1,16 @@
 ---
 title: Custom store
-description: Implement the database.Store interface to control how goose records applied migrations, or to use a database that goose does not support.
+description: Implement database.Store to customize how goose records migration versions.
 ---
 
-goose keeps the applied versions in a version table. The code that reads and writes this table is
-a store. goose has a store for each supported database.
-
-Write your own store when you need a different table, or a database that goose does not support.
-Examples:
+A store reads and writes the version table. Use a custom store in your Go application
+if you need one of the following features.
 
 - A version table with more columns, such as the user that applied the migration.
 - A ClickHouse version table with a different engine.
 - A database that has no goose dialect.
 
-A custom store works only with the library. The `goose` command cannot use it.
+The CLI cannot use a custom store.
 
 ## The Store interface
 

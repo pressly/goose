@@ -1,20 +1,17 @@
 ---
 title: Zero-downtime changes
-description: Change a Postgres schema while the old version of your application still runs, with small goose migrations in the expand and contract pattern.
+description: Change a Postgres schema while old and new application versions run together.
 ---
 
-During a deploy, the old and the new version of your application run at the same time. Each
-migration must work with the two versions and must not lock a busy table for long. This page
-continues from [Postgres](/goose/databases/postgres/), which covers the basics.
+During a deploy, two versions of your application can use the same
+[Postgres](/goose/databases/postgres/) database. Keep each migration compatible with both
+versions and limit how long it locks busy tables.
 
 ## Expand, then contract
 
 1. **Expand.** Add the new parts: a column, an index, or a constraint. The old code ignores them.
 2. **Migrate.** Copy the data, and change the code to use the new parts.
 3. **Contract.** In a later release, remove the old parts that no running code uses.
-
-goose applies the migrations of a release before its code starts. So each migration must also work
-with the code of the previous release.
 
 The examples run in order on Postgres 17. At the start, `users` has `id`, `name`, and `email`, and
 `orders` has `id` and `user_id`. Each table has 50,000 rows. `goose` reads the connection from

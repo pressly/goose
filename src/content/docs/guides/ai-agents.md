@@ -1,10 +1,10 @@
 ---
 title: AI agents and LLMs
-description: Give a coding agent or an LLM the goose docs as Markdown, and the rules it needs to write correct migrations.
+description: Give a coding agent the goose docs and rules for writing migrations.
 ---
 
-These docs are written for people and for machines. This page shows how to give the docs to a coding
-agent or an LLM, and which rules help an agent write correct migrations.
+Use the Markdown docs to give a coding agent examples. Add migration rules to your repository
+so the agent can check its changes.
 
 ## Docs as Markdown
 
@@ -65,36 +65,15 @@ database, so an agent can run it at any time.
 goose -dir migrations validate
 ```
 
-When all files are correct, the command prints nothing and exits with code 0. When a file is wrong,
-it prints the cause and exits with code 1:
-
-```text frame="terminal" title="Output"
-2026/12/12 14:47:30 goose validate: failed to parse file "bad/00001_no_annotation.sql": failed to parse migration: unexpected state 0 on line "CREATE TABLE x (id INT);", see https://github.com/pressly/goose#sql-migrations
-```
-
-That file had SQL with no `-- +goose Up` annotation before it.
+If the files pass, `validate` prints nothing and exits with code `0`.
+If a file fails, it prints the cause and exits with code `1`.
 
 ## Run goose without flags
 
-An agent makes fewer mistakes when the connection settings are not on the command line. Set them
-once in the environment:
+Set the [CLI environment variables](/goose/reference/environment-variables/) once for a local
+test database. The agent can then run `goose status` without connection arguments.
 
-```shell
-export GOOSE_DRIVER=sqlite3
-export GOOSE_DBSTRING=app.db
-export GOOSE_MIGRATION_DIR=migrations
-```
+## Related pages
 
-Then the commands are short:
-
-```shell
-goose status
-```
-
-```text frame="terminal" title="Output"
-2026/12/12 14:47:30     Applied At                  Migration
-2026/12/12 14:47:30     =======================================
-2026/12/12 14:47:30     Pending                  -- 20261212133314_add_users_table.sql
-```
-
-See [Environment variables](/goose/reference/environment-variables/) for the full list.
+- [SQL file annotations](/goose/reference/annotations/)
+- [Test your migrations](/goose/run/testing/)

@@ -2,7 +2,9 @@
 // "On this page" card. It reads like `goose status`: the dot of each section fills when you
 // scroll past it, so sections above are applied and sections below are pending.
 const { toc } = Astro.locals.starlightRoute;
-const items = (toc?.items ?? []).filter((item) => item.slug !== '_top');
+const items = (toc?.items ?? []).filter(
+	(item) => item.slug !== '_top' && item.slug !== 'related-pages'
+);
 ---
 
 {

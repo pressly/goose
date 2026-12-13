@@ -1,5 +1,5 @@
 ---
-// Marker sidebar: flat groups with a title, no collapsing.
+// Open the current group on a direct visit. The docs sidebar persists between pages.
 const { sidebar } = Astro.locals.starlightRoute;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const inBlog = Astro.url.pathname.startsWith(`${base}blog/`);
@@ -35,23 +35,23 @@ const groups = sidebar.filter((e) => e.type === 'group');
 	)
 }
 {
-	groups.map(
-		(group) =>
-			group.type === 'group' && (
-				<section class="mk-group">
-					<h2>{group.label}</h2>
-					<ul class="mk-links">
-						{links(group.entries).map((e) => (
-							<li>
-								<a href={e.href} aria-current={e.isCurrent ? 'page' : undefined} {...e.attrs}>
-									{e.label}
-								</a>
-							</li>
-						))}
-					</ul>
-				</section>
-			)
-	)
+	groups.map((group) => {
+		const entries = links(group.entries);
+		return (
+			<details class="mk-group" open={inBlog || entries.some((e) => e.isCurrent)}>
+				<summary>{group.label}</summary>
+				<ul class="mk-links">
+					{entries.map((e) => (
+						<li>
+							<a href={e.href} aria-current={e.isCurrent ? 'page' : undefined} {...e.attrs}>
+								{e.label}
+							</a>
+						</li>
+					))}
+				</ul>
+			</details>
+		);
+	})
 }
 <p class="mk-foot">
 	{!inBlog && <a href={`${base}blog/`}>Blog</a>}

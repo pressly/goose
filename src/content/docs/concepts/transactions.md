@@ -1,11 +1,10 @@
 ---
 title: Transactions
-description: How goose uses one transaction for each migration, what a failed migration leaves on Postgres and on MySQL, and how to run a migration without a transaction.
+description: Check what happens when a migration fails and when to disable transactions.
 ---
 
-goose runs each migration in its own transaction. This page shows what that means when a
-migration fails, on a database that can roll back schema changes and on one that cannot. It also
-shows when to turn the transaction off.
+By default, goose runs each migration in a separate transaction. Your database determines
+which changes it can roll back if a statement fails.
 
 ## One transaction for each migration
 
@@ -198,8 +197,7 @@ Register Go migrations with `AddMigrationNoTxContext` when you use this option.
 
 ## Related pages
 
-- [How goose works](/goose/concepts/how-goose-works/#one-transaction-for-each-migration) has a
-  short example on SQLite.
+- [SQLite](/goose/databases/sqlite/) lists statements that cannot run in a transaction.
 - [Postgres](/goose/databases/postgres/) covers transactional schema changes and concurrent
   indexes.
 - [Provider](/goose/reference/provider/) explains the `*goose.PartialError` of a failed `Up`.

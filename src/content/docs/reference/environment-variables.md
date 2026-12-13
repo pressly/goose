@@ -1,6 +1,6 @@
 ---
 title: Environment variables
-description: Environment variables that goose reads in place of command line arguments and flags, and the .env file.
+description: Set CLI defaults with environment variables or a .env file.
 ---
 
 The `goose` command reads these environment variables. A command line argument or flag has
@@ -66,7 +66,7 @@ goose status
 
 Do not commit a `.env` file that contains a password.
 
-## Variables in SQL files
+## Related pages
 
-goose can also put the value of an environment variable into a SQL migration. See
-[Environment variables in SQL](/goose/migrations/environment-variables/).
+- [CLI commands and flags](/goose/reference/commands/)
+- [Environment variables in SQL](/goose/migrations/environment-variables/)

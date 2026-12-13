@@ -1,10 +1,10 @@
 ---
 title: Move from another tool
-description: Convert the migration files of another tool to the goose format, and record the old migrations as applied so that goose does not run them again.
+description: Convert existing migrations to goose without running them again.
 ---
 
-This page moves a project with existing migrations to goose, and goose does not run them again.
-First convert the files. Then record the old versions in the goose version table.
+Convert your migration files to the goose format. Then record the versions that each database
+already has so goose skips those migrations.
 
 :::caution
 Try each step on a copy of the database first. A wrong version table can make goose run an old

@@ -1,12 +1,10 @@
 ---
 title: Test your migrations
-description: Test goose migrations in a Go test with the provider. Apply all, reverse all, apply each migration one at a time, and run the same test on SQLite or Postgres.
+description: Test migrations and rollbacks in Go with SQLite or Postgres.
 ---
 
-A Go test can apply your migrations, reverse them, and check the schema. It finds a SQL error or a
-Down part that does not reverse its Up part before the migration gets to a shared database. This
-page gives one test file that runs on SQLite with no server, and on Postgres when you set an
-environment variable.
+Use a Go test to apply migrations, reverse them, and check the schema.
+The test runs on SQLite by default. Set a connection string to test Postgres.
 
 ## The layout
 

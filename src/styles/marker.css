@@ -219,17 +219,27 @@ body {
 	background: transparent;
 }
 
-.mk-group h2 {
-	margin: 1.75rem 0 0.35rem;
-	font-size: 1.3rem;
+.mk-group summary {
+	padding-block: 0.55rem;
+	font-size: 1.2rem;
 	font-weight: 800;
 	font-stretch: 85%;
 	letter-spacing: -0.02em;
-	line-height: 1.2;
+	line-height: 1.3;
+	cursor: pointer;
 }
 
-.mk-group:first-child h2 {
-	margin-top: 0.5rem;
+.mk-group summary::marker {
+	font-size: 0.75em;
+}
+
+.mk-group summary:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.mk-group[open] {
+	padding-bottom: 0.65rem;
 }
 
 .mk-links {
@@ -265,9 +275,9 @@ body {
 .mk-foot {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.25rem 1rem;
-	margin: 2rem 0 0;
-	font-size: 0.95rem;
+	gap: 0.25rem 0.75rem;
+	margin: 1.25rem 0 0;
+	font-size: 0.9rem;
 	font-weight: 600;
 }
 
@@ -287,7 +297,7 @@ body {
 	display: flex;
 	align-items: flex-start;
 	gap: 3rem;
-	padding: 2.5rem 1.25rem 7rem;
+	padding: 1.75rem 1.25rem 4rem;
 }
 
 .mk-content {
@@ -386,7 +396,7 @@ body {
 	}
 
 	.mk-cols {
-		padding: 4rem 1.75rem 9rem 4.5rem;
+		padding: 2.75rem 1.75rem 5rem 4.5rem;
 	}
 }
 
@@ -395,8 +405,10 @@ body {
 		display: block;
 		flex: 0 0 14rem;
 		position: sticky;
-		top: 4.5rem;
-		margin-left: auto;
+		top: 2.75rem;
+		max-height: calc(100dvh - 5.5rem);
+		overflow-y: auto;
+		scrollbar-width: thin;
 		padding: 1rem 1.1rem;
 		border: var(--mk-line);
 		border-radius: 1rem;
@@ -481,7 +493,7 @@ body {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.5rem 1rem;
-	margin: 0 0 1.25rem;
+	margin: 0 0 1rem;
 }
 
 .mk-actions {
@@ -524,7 +536,7 @@ body {
 .mk-title {
 	margin: 0 0 1.5rem;
 	color: var(--mk-ink);
-	font-size: clamp(2.6rem, 1.4rem + 4.2vw, 4.25rem);
+	font-size: clamp(2.25rem, 1.4rem + 3.6vw, 3.5rem);
 	font-weight: 800;
 	font-stretch: 80%;
 	letter-spacing: -0.04em;
@@ -540,7 +552,7 @@ body {
 
 .sl-markdown-content > p:first-child {
 	max-width: 36rem;
-	font-size: 1.3rem;
+	font-size: clamp(1.125rem, 1rem + 0.5vw, 1.3rem);
 	line-height: 1.5;
 }
 
@@ -551,7 +563,7 @@ body {
 }
 
 .sl-markdown-content h2:not(:where(.not-content *)) {
-	font-size: 2rem;
+	font-size: clamp(1.65rem, 1.4rem + 0.9vw, 2rem);
 	letter-spacing: -0.025em;
 	line-height: 1.1;
 }
@@ -568,11 +580,11 @@ body {
 }
 
 .sl-markdown-content .sl-heading-wrapper.level-h2:not(:where(.not-content *)) {
-	margin-top: 4rem;
+	margin-top: 2.75rem;
 }
 
 .sl-markdown-content .sl-heading-wrapper.level-h3:not(:where(.not-content *)) {
-	margin-top: 2.75rem;
+	margin-top: 2rem;
 }
 
 .sl-markdown-content .sl-anchor-link {
@@ -641,7 +653,7 @@ body {
 	counter-increment: mk-step;
 }
 
-[data-steps] .sl-markdown-content .sl-heading-wrapper.level-h2 h2::before {
+[data-steps] .sl-markdown-content .sl-heading-wrapper.level-h2 h2:not(#related-pages)::before {
 	content: counter(mk-step);
 	display: inline-grid;
 	place-items: center;
@@ -658,7 +670,7 @@ body {
 }
 
 @media (min-width: 60rem) {
-	[data-steps] .sl-markdown-content .sl-heading-wrapper.level-h2 h2::before {
+	[data-steps] .sl-markdown-content .sl-heading-wrapper.level-h2 h2:not(#related-pages)::before {
 		position: absolute;
 		left: -3.5rem;
 		/* Puts the center of the circle on the center of the capital letters. */
@@ -748,7 +760,7 @@ body {
 
 .sl-markdown-content + footer,
 footer.sl-flex {
-	margin-top: 4.5rem;
+	margin-top: 3rem;
 }
 
 footer .meta {

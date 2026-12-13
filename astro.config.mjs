@@ -16,7 +16,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'goose',
-			description: 'A database migration tool for Go. Both a CLI and a library.',
+			description: 'Manage database migrations with the goose CLI or Go library.',
 			favicon: '/favicon.png',
 			editLink: { baseUrl: 'https://github.com/pressly/goose/edit/docs/' },
 			lastUpdated: true,
@@ -39,6 +39,7 @@ export default defineConfig({
 			},
 			expressiveCode: {
 				themes: [markerLight, markerDark],
+				defaultProps: { overridesByLang: { shell: { wrap: true } } },
 				useStarlightDarkModeSwitch: false,
 				useStarlightUiThemeColors: false,
 				useDarkModeMediaQuery: false,

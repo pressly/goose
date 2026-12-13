@@ -1,11 +1,10 @@
 ---
 title: Versioning
-description: How goose reads the version from a file name, timestamp and sequential versions, the goose fix command, and when a rename is safe.
+description: Choose timestamp or sequential versions and learn when you can run goose fix.
 ---
 
-Each migration file has a version number in its name. This page explains how goose reads that
-number, how the two types of version work together, and what `goose fix` changes. For a short
-introduction, see [Version numbers](/goose/concepts/how-goose-works/#version-numbers).
+goose reads the version from the start of each file name. Use timestamps when several people
+write migrations on separate branches. Use sequential numbers to make the release order easy to read.
 
 The examples use SQLite. `GOOSE_DRIVER`, `GOOSE_DBSTRING`, and `GOOSE_MIGRATION_DIR` are set as
 on the [Commands](/goose/reference/commands/) page.

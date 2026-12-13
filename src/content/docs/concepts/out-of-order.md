@@ -1,11 +1,10 @@
 ---
 title: Out-of-order migrations
-description: Why a migration can have a lower version than the database version, how goose handles it by default, and how to apply it with -allow-missing.
+description: Decide when to use -allow-missing for a migration with a lower version.
 ---
 
-A migration is out of order when its version is lower than the database version and it is not
-applied. goose calls it a missing migration. This page shows why it occurs, what goose does by
-default, and what changes when you allow it.
+goose reports a missing migration when a pending file has a lower version than the database.
+By default, `goose up` stops so you can check whether the order matters.
 
 The examples use SQLite and these environment variables:
 

@@ -1,27 +1,18 @@
 ---
 title: On deploy
-description: Choose where migrations run when you deploy, at application startup, in the deploy pipeline, or as a separate job, with Docker Compose and Kubernetes examples.
+description: Choose when to run migrations and set up a Docker Compose or Kubernetes job.
 ---
 
-Each deploy that changes the schema must apply its migrations before the new version of the
-application uses the new schema. This page compares the places where migrations can run. It then
-shows a separate migration job with Docker Compose and Kubernetes.
+Apply migrations before the new application code needs the schema changes.
+If a migration fails, stop the deployment.
 
 ## Where migrations can run
 
-| Place | Choose it when |
+| Where | When to use it |
 | --- | --- |
-| At application startup | One Go service owns the database, and the migrations are fast. |
-| A step of the deploy pipeline | The pipeline can connect to the database, and you want the result in the deploy log. |
-| A separate job before the new version starts | The application runs in containers, the application user cannot change the schema, or a migration is slow. |
-
-- **At application startup**, the program applies its embedded migrations before it serves
-  requests. With more than one instance, use a [lock](/goose/run/locking/). See
-  [Embedded in a Go binary](/goose/run/embed/).
-- **In the deploy pipeline**, a step runs `goose up` before the step that deploys the application.
-  See [In CI](/goose/run/ci/#apply-migrations-in-a-deploy-job).
-- **As a separate job**, a container runs `goose up` one time, and the new version of the
-  application starts only if that container succeeds. The rest of this page shows this method.
+| [At startup in Go](/goose/run/embed/) | One service owns the database and migrations run quickly. Use a [lock](/goose/run/locking/) for multiple instances. |
+| [In the deployment pipeline](/goose/run/ci/#apply-migrations-in-a-deploy-job) | The pipeline can connect to the database and log the result of `goose up`. |
+| In a separate job | Migrations take time, the application runs in containers, or the application lacks permission to change the schema. |
 
 ## A separate job with Docker Compose
 

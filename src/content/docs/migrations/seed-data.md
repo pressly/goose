@@ -1,11 +1,10 @@
 ---
 title: Seed data
-description: Load development and test data with migrations that goose does not record, with the -no-versioning flag or goose.WithDisableVersioning.
+description: Load development or test data without recording versions.
 ---
 
-Seed data is data that you load into a development or test database, for example a few users and
-posts. This page shows how to keep seed data in migration files that goose runs without the
-version table.
+Use seed files to load sample data into development and test databases.
+With `-no-versioning`, goose runs these files without updating the version table.
 
 ## Keep seed files in a separate directory
 

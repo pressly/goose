@@ -1,15 +1,12 @@
 ---
 title: More databases
-description: All databases that goose supports, with the driver name, the Go dialect, and the Go driver for each. Notes for Redshift, TiDB, StarRocks, YDB, Turso, Vertica, Spanner, and Aurora DSQL.
+description: Find the CLI driver and Go dialect for each supported database.
 ---
 
-goose supports more databases than the ones with their own page. This page lists all of them and
-gives the facts that goose has for each one.
+Use the driver name with the CLI and the dialect with `goose.NewProvider`.
+A dialect tells goose which SQL to use for the version table.
 
 ## All dialects
-
-A dialect tells goose the SQL for its version table. The `goose` command selects the dialect from
-the driver name. In a Go program, you give the dialect to `goose.NewProvider`.
 
 | Database | Driver name | Go dialect | Go driver in the `goose` binary | Integration tests |
 | --- | --- | --- | --- | --- |

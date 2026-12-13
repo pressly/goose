@@ -1,11 +1,10 @@
 ---
 title: SQL Server
-description: Use goose with Microsoft SQL Server and Azure SQL. Driver names, connection strings, the version table, and the Go driver packages.
+description: Choose a driver and connection string for SQL Server or Azure SQL.
 ---
 
-goose works with Microsoft SQL Server and Azure SQL through the
-[go-mssqldb](https://github.com/microsoft/go-mssqldb) driver. This page lists the facts that are
-specific to SQL Server.
+goose connects to Microsoft SQL Server and Azure SQL with the
+[go-mssqldb](https://github.com/microsoft/go-mssqldb) driver.
 
 ## Connect
 

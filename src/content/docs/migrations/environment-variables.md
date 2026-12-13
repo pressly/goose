@@ -1,13 +1,11 @@
 ---
 title: Environment variables in SQL
-description: Put the values of environment variables into SQL migrations with ENVSUB ON, with the supported forms, unset variables, a literal $, the .env file, and the library.
+description: Use ENVSUB to insert environment variables and set default values in SQL.
 ---
 
-goose can replace references such as `${GREETING}` in a SQL migration with the value of an
-environment variable. Use this for values that change between environments, for example a role
-name or a default setting. The annotations are in
-[SQL file annotations](/goose/reference/annotations/#envsub-on-and-envsub-off), and a
-short example is in [SQL migrations](/goose/migrations/sql/#use-environment-variables).
+Use [`ENVSUB`](/goose/reference/annotations/#envsub-on-and-envsub-off) for values that vary
+between environments, such as a role name. goose inserts each value directly into the SQL.
+Use only values you control.
 
 ## Turn on substitution
 

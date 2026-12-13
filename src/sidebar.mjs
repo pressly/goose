@@ -1,7 +1,4 @@
-// The docs structure. The sidebar, llms.txt, and llms-full.txt all read it, so they stay in step.
-//
-// The groups follow the tasks of a reader, not the parts of the product:
-// learn the model, write a migration, run it, then look up details in Reference.
+// The sidebar, llms.txt, and llms-full.txt use the same page order.
 export const sidebar = [
 	{
 		label: 'Start',
@@ -9,34 +6,29 @@ export const sidebar = [
 			{ slug: 'index', label: 'Introduction' },
 			{ slug: 'installation', label: 'Install' },
 			{ slug: 'first-migration' },
-		],
-	},
-	{
-		label: 'Concepts',
-		items: [
 			{ slug: 'concepts/how-goose-works' },
-			{ slug: 'concepts/versioning' },
-			{ slug: 'concepts/transactions' },
-			{ slug: 'concepts/out-of-order' },
 		],
 	},
 	{
 		label: 'Write migrations',
 		items: [
-			{ slug: 'migrations/sql', label: 'SQL migrations' },
-			{ slug: 'migrations/go', label: 'Go migrations' },
+			{ slug: 'migrations/sql' },
+			{ slug: 'migrations/go' },
+			{ slug: 'concepts/versioning' },
+			{ slug: 'concepts/transactions' },
+			{ slug: 'migrations/environment-variables', label: 'Variables in SQL' },
 			{ slug: 'migrations/seed-data' },
-			{ slug: 'migrations/environment-variables', label: 'Environment variables' },
 		],
 	},
 	{
 		label: 'Run migrations',
 		items: [
-			{ slug: 'run/embed', label: 'Embedded in a Go binary' },
+			{ slug: 'run/embed', label: 'At startup in Go' },
 			{ slug: 'run/deploy' },
-			{ slug: 'run/ci', label: 'In CI' },
 			{ slug: 'run/locking' },
-			{ slug: 'run/testing', label: 'Testing' },
+			{ slug: 'concepts/out-of-order' },
+			{ slug: 'run/testing', label: 'Testing in Go' },
+			{ slug: 'run/ci' },
 		],
 	},
 	{
@@ -47,16 +39,16 @@ export const sidebar = [
 			{ slug: 'databases/sqlite' },
 			{ slug: 'databases/clickhouse' },
 			{ slug: 'databases/sql-server' },
-			{ slug: 'databases/more' },
+			{ slug: 'databases/more', label: 'All databases and drivers' },
 		],
 	},
 	{
 		label: 'Reference',
 		items: [
-			{ slug: 'reference/commands', label: 'Commands' },
-			{ slug: 'reference/environment-variables' },
-			{ slug: 'reference/annotations', label: 'Annotations' },
-			{ slug: 'reference/provider' },
+			{ slug: 'reference/commands', label: 'CLI commands' },
+			{ slug: 'reference/environment-variables', label: 'CLI environment variables' },
+			{ slug: 'reference/annotations', label: 'SQL annotations' },
+			{ slug: 'reference/provider', label: 'Go provider' },
 			{ slug: 'reference/custom-store' },
 			{ slug: 'reference/docker-image' },
 		],

@@ -1,6 +1,6 @@
 ---
 title: Provider
-description: Reference for the goose library. goose.NewProvider, each Provider method with real results, the error values, and all provider options.
+description: Look up Go provider methods, options, results, and errors.
 ---
 
 The [`Provider`](https://pkg.go.dev/github.com/pressly/goose/v3#Provider) type is the entry point

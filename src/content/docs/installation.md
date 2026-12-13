@@ -1,50 +1,45 @@
 ---
 title: Installation
-description: Install the goose command with Homebrew, go install, the install script, a release binary, or Docker, or build a smaller binary.
+description: Install the goose CLI or Go library, or build a binary with selected drivers.
 ---
 
-goose is a command line program and a Go library. This page installs the command. To use the
-library, add it to your Go module:
+Choose a CLI installation method or [build from source](#build-from-source).
+For a Go application, you can [install the library](#go-library) without the CLI.
 
-```shell
-go get github.com/pressly/goose/v3
-```
+## Install the CLI
 
-## Homebrew
+Use [Homebrew](#homebrew), [go install](#go-install), the [install script](#install-script),
+a [release binary](#release-binaries), or [Docker](#docker).
 
-On macOS and Linux with [Homebrew](https://brew.sh):
+### Homebrew
+
+Use [Homebrew](https://brew.sh) on macOS or Linux.
 
 ```shell
 brew install goose
 ```
 
-## go install
+### go install
 
-With Go 1.26 or later:
+Use Go 1.26 or later.
 
 ```shell
 go install github.com/pressly/goose/v3/cmd/goose@latest
 ```
 
-Go puts the binary in `$(go env GOPATH)/bin`. Make sure that this directory is in your `PATH`.
+Add the Go binary directory to your `PATH`. The default is `$(go env GOPATH)/bin`.
 
-## Install script
+### Install script
 
-The [install script](https://github.com/pressly/goose/blob/main/install.sh) downloads a release
-binary for macOS or Linux. It installs to `/usr/local/bin`:
+The [install script](https://github.com/pressly/goose/blob/main/install.sh) installs the
+macOS or Linux binary in `/usr/local/bin`.
 
 ```shell
 curl -fsSL https://raw.githubusercontent.com/pressly/goose/main/install.sh | sh
 ```
 
-:::note
-If your user cannot write to `/usr/local/bin`, curl stops with
-`curl: (23) Failure writing output to destination`. Use `sudo sh` in place of `sh`, or set
-`GOOSE_INSTALL` as shown below.
-:::
-
-To select the directory and the version, set `GOOSE_INSTALL` and give the version as an argument.
-The script adds `/bin` to the directory:
+If you cannot write to `/usr/local/bin`, set `GOOSE_INSTALL` to a directory you own.
+The script adds `/bin` to that path. You can also specify a release version.
 
 ```shell
 curl -fsSL https://raw.githubusercontent.com/pressly/goose/main/install.sh \
@@ -56,11 +51,11 @@ Goose was installed successfully to $HOME/.goose/bin/goose
 Run 'goose --help' to get started
 ```
 
-Use a fixed version in CI, so that each run uses the same goose. See [In CI](/goose/run/ci/).
+Pin the version in [CI](/goose/run/ci/) to keep runs consistent.
 
-## Release binaries
+### Release binaries
 
-Each [GitHub release](https://github.com/pressly/goose/releases) has binaries for these systems:
+Download the file for your system from [GitHub releases](https://github.com/pressly/goose/releases).
 
 | System | File |
 | --- | --- |
@@ -76,9 +71,9 @@ On macOS and Linux, make the file executable with `chmod +x`. The release also h
 
 On Windows, there is no install script. Download the `.exe` file, or use `go install`.
 
-## Docker
+### Docker
 
-The image `ghcr.io/pressly/goose` contains the `goose` binary:
+Run the [Docker image](/goose/reference/docker-image/) to check the CLI version.
 
 ```shell
 docker run --rm ghcr.io/pressly/goose:v3.30.2 -version
@@ -88,9 +83,9 @@ docker run --rm ghcr.io/pressly/goose:v3.30.2 -version
 goose version: v3.30.2
 ```
 
-See [Docker image](/goose/reference/docker-image/) for how to give it your migrations.
-
 ## Check the installation
+
+If you installed the CLI locally, check that your shell can find it.
 
 ```shell
 goose -version
@@ -100,7 +95,15 @@ goose -version
 goose version: v3.30.2
 ```
 
-Then continue with [Your first migration](/goose/first-migration/).
+## Go library
+
+Add goose to your Go module.
+
+```shell
+go get github.com/pressly/goose/v3
+```
+
+Use a [provider](/goose/reference/provider/) to run migrations from your application.
 
 ## Build from source
 
@@ -110,9 +113,9 @@ cd goose
 go build -o goose ./cmd/goose
 ```
 
-The binary contains the drivers for all supported databases. Its size is approximately 59 MB.
+By default, goose includes all CLI drivers for your platform.
 
-## Build a smaller binary
+### Build a smaller binary
 
 If you use one database, you can leave the other drivers out. Each driver has a build tag that
 removes it:
@@ -156,3 +159,8 @@ Available drivers:
 
 A command for a database that is not in the binary fails with an error such as
 `sql: unknown driver "pgx" (forgotten import?)`.
+
+## Related pages
+
+- [Your first migration](/goose/first-migration/)
+- [Run migrations at startup in Go](/goose/run/embed/)

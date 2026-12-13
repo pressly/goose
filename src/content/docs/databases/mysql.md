@@ -1,10 +1,10 @@
 ---
 title: MySQL and MariaDB
-description: Use goose with MySQL and MariaDB. Connection strings, TLS, the version table, failed migrations that leave a part of their changes, and stored procedures.
+description: Connect to MySQL or MariaDB and handle partial schema changes.
 ---
 
-goose works with MySQL and MariaDB through the [go-sql-driver/mysql](https://github.com/go-sql-driver/mysql)
-driver. This page covers the parts that are specific to these two databases.
+goose connects to MySQL and MariaDB with the
+[go-sql-driver/mysql](https://github.com/go-sql-driver/mysql) driver.
 
 ## Connect
 

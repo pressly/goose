@@ -1,11 +1,10 @@
 ---
 title: SQLite
-description: Use goose with SQLite. The connection string and pragmas, in-memory databases, statements that need no transaction, and table rebuilds with foreign keys.
+description: Configure SQLite files, in-memory databases, and pragmas.
 ---
 
-The `goose` binary has a SQLite driver in pure Go, [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite),
-so it needs no cgo. The Windows arm64 build of goose is an exception: it has no SQLite driver.
-This page covers the parts that are specific to SQLite.
+goose uses [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite), a pure Go driver.
+The Windows arm64 binary does not include SQLite.
 
 ## Connect
 

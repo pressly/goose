@@ -1,12 +1,10 @@
 ---
 title: Docker image
-description: Facts about the goose container image ghcr.io/pressly/goose, its tags, user, and working directory, and how to connect it to a database.
+description: Run goose in Docker and connect to a database on the host or in another container.
 ---
 
-goose publishes a container image at `ghcr.io/pressly/goose` for each release since v3.30.0. Use it
-to run the `goose` command in a container, for example as a migration job. This page describes the
-image of v3.30.2. The facts come from `docker image inspect ghcr.io/pressly/goose:v3.30.2` and from
-the release configuration of v3.30.2.
+Since v3.30.0, each release includes a Docker image at `ghcr.io/pressly/goose`.
+The settings and examples below use v3.30.2.
 
 ## What is in the image
 

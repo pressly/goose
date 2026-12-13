@@ -1,12 +1,10 @@
 ---
 title: goose with sqlc
-description: Use your goose migration files as the schema for sqlc, so that goose changes the database and sqlc generates type-safe Go code from the same files.
+description: Generate type-safe Go code with sqlc from your goose migrations and queries.
 ---
 
-[sqlc](https://sqlc.dev) generates Go code from SQL queries. To check the queries, it needs the
-database schema. Your goose migration files already describe that schema. goose applies the files
-to the database, and sqlc reads the same files to generate code. This page builds a small Postgres
-project with sqlc v1.31.1.
+[sqlc](https://sqlc.dev) reads your goose migrations to check SQL queries and generate Go code.
+This example uses Postgres and sqlc v1.31.1.
 
 ## The project
 

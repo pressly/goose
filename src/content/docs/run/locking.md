@@ -1,18 +1,15 @@
 ---
 title: Locking
-description: Use a lock so that only one instance of your application applies migrations at a time, with the Postgres session lock, the Postgres table lock, or the MySQL table lock.
+description: Choose a Postgres or MySQL lock to prevent concurrent migrations.
 ---
 
-When your application applies its migrations at startup, two instances that start together can
-apply the same migration. A lock makes one instance apply the migrations while the others wait.
-This page shows the three locks of goose and how to choose one.
+If several instances start together, they can try to apply the same migration.
+Use a lock in the Go library so one instance applies migrations while the others wait.
 
 ## Why two instances need a lock
 
-Each instance reads the version table, finds the pending migrations, and applies them. Without a
-lock, two instances can find the same pending migration. This is the output of the program on this
-page without a lock. Both instances started at the same time, and instance 1 tried to apply
-migration 2 a second time:
+Without a lock, both instances can read the same pending version. In this example,
+instance 1 tries to add a column that instance 2 already added.
 
 ```text frame="terminal" title="Output"
 15:35:11 instance-2: apply migrations
@@ -25,10 +22,8 @@ migration 2 a second time:
 
 ## The goose command has no lock
 
-The `goose` command does not use a lock. If you run it from a deploy pipeline, run one deploy at a
-time. See [On deploy](/goose/run/deploy/).
-
-Locks are a feature of the library. The package is `github.com/pressly/goose/v3/lock`:
+Run only one [deployment](/goose/run/deploy/) at a time if you use the CLI.
+For Go applications, choose a lock from `github.com/pressly/goose/v3/lock`.
 
 | Lock | Constructor | Provider option | Database |
 | --- | --- | --- | --- |

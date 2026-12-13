@@ -16,7 +16,7 @@ Great project at the time. Remember, Go itself reached [version 1.0](https://blo
 the same year (March, 2012).
 
 However, there were a few items left to be desired, and so the Pressly team forked the project in
-2016 and has maintained it since. You can read the [Goals of this fork](/goose/#goals-of-this-fork)
+2016 and has maintained it since. You can read the [Goals of this fork](https://github.com/pressly/goose/blob/f3abc85fac039b50519facf4ff32f99ec27bf143/README.md#goals-of-this-fork)
 section for more info. But that's enough looking back. Let's look into the **future**.
 
 We aim to continue maintaining `goose`; adding new features, fixing bugs and providing developer
