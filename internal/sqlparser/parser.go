@@ -313,7 +313,8 @@ const annotationMarker = "+goose"
 // marker later, such as "-- See +goose Up below.", is an ordinary comment.
 //
 // All dashes are skipped, not only the first two, so that a typo such as "--- +goose Down" is
-// still an annotation and does not silently become part of the previous section.
+// still found. extractAnnotation then rejects it with a hint, so that it does not silently
+// become an ordinary comment and move the statements after it into the previous section.
 func cutAnnotation(line string) (string, bool) {
 	s := strings.TrimSpace(line)
 	if !strings.HasPrefix(s, "--") {
@@ -358,11 +359,23 @@ func extractAnnotation(line string) (annotation, error) {
 
 	for s := range supportedAnnotations {
 		if strings.EqualFold(string(s), string(a)) {
+			// Only the two dashes that start the comment may come before the marker.
+			if hasExtraDashes(line) {
+				return "", fmt.Errorf("%q has extra dashes before '+goose', use %q: %w",
+					line, "-- +goose "+string(s), errInvalidAnnotation)
+			}
 			return s, nil
 		}
 	}
 
 	return "", fmt.Errorf("%q not supported: %w", cmd, errInvalidAnnotation)
+}
+
+// hasExtraDashes reports whether line has more dashes than the leading "--" before the first
+// text, as in "--- +goose Down" or "-- -- +goose Down".
+func hasExtraDashes(line string) bool {
+	rest, _ := strings.CutPrefix(strings.TrimSpace(line), "--")
+	return strings.HasPrefix(strings.TrimLeftFunc(rest, unicode.IsSpace), "-")
 }
 
 func missingSemicolonError(state parserState, direction Direction, s string) error {

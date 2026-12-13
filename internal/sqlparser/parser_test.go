@@ -151,10 +151,8 @@ func TestCommentsMentioningAnnotations(t *testing.T) {
 	}
 }
 
-// TestAnnotationNearMisses checks that lines which look like a mistyped annotation are still
-// read as annotations. If they were ordinary comments, the Down statements would silently
-// become part of the Up migration.
-func TestAnnotationNearMisses(t *testing.T) {
+// TestAnnotationVariants checks the accepted spellings of an annotation.
+func TestAnnotationVariants(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -162,11 +160,8 @@ func TestAnnotationNearMisses(t *testing.T) {
 		up   string
 		down string
 	}{
-		{name: "three dashes", up: "-- +goose Up", down: "--- +goose Down"},
-		{name: "four dashes", up: "---- +goose Up", down: "-- +goose Down"},
-		{name: "spaced dashes", up: "-- +goose Up", down: "-- - +goose Down"},
 		{name: "trailing dashes", up: "-- +goose Up --", down: "-- +goose Down --"},
-		{name: "uppercase marker", up: "-- +GOOSE Up", down: "-- +Goose Down"},
+		{name: "uppercase marker", up: "-- +GOOSE Up", down: "-- +Goose down"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -179,6 +174,35 @@ func TestAnnotationNearMisses(t *testing.T) {
 				stmts, _, err := ParseSQLMigration(strings.NewReader(sql), direction, debug)
 				require.NoError(t, err, direction.String())
 				require.Equal(t, []string{want}, stmts, direction.String())
+			}
+		})
+	}
+}
+
+// TestAnnotationExtraDashes checks that extra dashes before the marker are an error with a hint.
+// If such a line were an ordinary comment, the Down statements would silently become part of
+// the Up migration.
+func TestAnnotationExtraDashes(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		line string
+		hint string
+	}{
+		{line: "--- +goose Down", hint: `use "-- +goose Down"`},
+		{line: "---- +goose Down", hint: `use "-- +goose Down"`},
+		{line: "-- - +goose Down", hint: `use "-- +goose Down"`},
+		{line: "-- -- +goose Down", hint: `use "-- +goose Down"`},
+		{line: "--- +GOOSE statementbegin", hint: `use "-- +goose StatementBegin"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.line, func(t *testing.T) {
+			t.Parallel()
+			sql := "-- +goose Up\nSELECT 1;\n" + tt.line + "\nSELECT 2;\n"
+			for _, direction := range []Direction{DirectionUp, DirectionDown} {
+				_, _, err := ParseSQLMigration(strings.NewReader(sql), direction, debug)
+				require.ErrorIs(t, err, errInvalidAnnotation, direction.String())
+				require.ErrorContains(t, err, tt.hint, direction.String())
 			}
 		})
 	}
@@ -692,9 +716,9 @@ func Test_extractAnnotation(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name:  "extra dashes",
-			input: "--- +goose Down",
-			want:  annotationDown,
+			name:    "extra dashes - error",
+			input:   "--- +goose Down",
+			wantErr: true,
 		},
 		{
 			name:  "trailing dashes",
