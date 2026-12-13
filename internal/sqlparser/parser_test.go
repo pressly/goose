@@ -125,6 +125,18 @@ func TestCommentsMentioningAnnotations(t *testing.T) {
 			down: "SELECT 3;",
 		},
 		{
+			name: "trailing dashes",
+			sql:  "-- +goose Up --\nSELECT 1;\n-- +goose Down --\nSELECT 2;",
+			up:   "SELECT 1;",
+			down: "SELECT 2;",
+		},
+		{
+			name: "marker case",
+			sql:  "-- +GOOSE NO TRANSACTION\n-- +goose Up\n-- +Goose Down\nSELECT 1;\n-- +goose Down\nSELECT 2;",
+			up:   "SELECT 1;",
+			down: "SELECT 2;",
+		},
+		{
 			name: "annotation whitespace",
 			sql:  "--+goose Up\nSELECT 1;\n--\t+goose Down\nSELECT 2;",
 			up:   "SELECT 1;",
@@ -151,38 +163,8 @@ func TestCommentsMentioningAnnotations(t *testing.T) {
 	}
 }
 
-// TestAnnotationVariants checks the accepted spellings of an annotation.
-func TestAnnotationVariants(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name string
-		up   string
-		down string
-	}{
-		{name: "trailing dashes", up: "-- +goose Up --", down: "-- +goose Down --"},
-		{name: "uppercase marker", up: "-- +GOOSE Up", down: "-- +Goose down"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			sql := tt.up + "\nSELECT 1;\n" + tt.down + "\nSELECT 2;\n"
-			for direction, want := range map[Direction]string{
-				DirectionUp:   "SELECT 1;",
-				DirectionDown: "SELECT 2;",
-			} {
-				stmts, _, err := ParseSQLMigration(strings.NewReader(sql), direction, debug)
-				require.NoError(t, err, direction.String())
-				require.Equal(t, []string{want}, stmts, direction.String())
-			}
-		})
-	}
-}
-
-// TestAnnotationExtraDashes checks that extra dashes before the marker are an error with a hint.
-// If such a line were an ordinary comment, the Down statements would silently become part of
-// the Up migration.
-func TestAnnotationExtraDashes(t *testing.T) {
+// A malformed Down annotation must not move statements into the Up migration.
+func TestMalformedAnnotations(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -193,7 +175,10 @@ func TestAnnotationExtraDashes(t *testing.T) {
 		{line: "---- +goose Down", hint: `use "-- +goose Down"`},
 		{line: "-- - +goose Down", hint: `use "-- +goose Down"`},
 		{line: "-- -- +goose Down", hint: `use "-- +goose Down"`},
-		{line: "--- +GOOSE statementbegin", hint: `use "-- +goose StatementBegin"`},
+		{line: "--- +goose statementbegin", hint: `use "-- +goose StatementBegin"`},
+		{line: "-- Down +goose", hint: `use "-- +goose Down"`},
+		{line: "-- Do+goosewn", hint: `use "-- +goose Down"`},
+		{line: "-- no transaction +goose", hint: `use "-- +goose NO TRANSACTION"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.line, func(t *testing.T) {
@@ -648,7 +633,7 @@ $$ LANGUAGE sql;
 	require.Contains(t, stmts[0], "SELECT $1 + 1 AS foo;")
 }
 
-func Test_extractAnnotation(t *testing.T) {
+func TestParseAnnotation(t *testing.T) {
 	tests := []struct {
 		name    string
 		input   string
@@ -731,25 +716,15 @@ func Test_extractAnnotation(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name:  "uppercase marker",
-			input: "-- +GOOSE StatementBegin",
-			want:  annotationStatementBegin,
-		},
-		{
-			name:    "multiple +goose annotations in mixed case - error",
-			input:   "-- +goose +GOOSE Up",
-			wantErr: true,
-		},
-		{
-			name:    "marker not at start - error",
-			input:   "-- See +goose Up below.",
-			wantErr: true,
+			name:  "ordinary comment",
+			input: "-- See +goose Up below.",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := extractAnnotation(tt.input)
+			got, ok, err := parseAnnotation(tt.input)
+			require.Equal(t, tt.want != "", ok)
 			if tt.wantErr {
 				require.Error(t, err)
 			} else {

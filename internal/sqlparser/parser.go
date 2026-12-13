@@ -115,16 +115,11 @@ func ParseSQLMigration(r io.Reader, direction Direction, debug bool) (stmts []st
 			continue
 		}
 
-		// Check for annotations.
-		// All annotations must be in format: "-- +goose [annotation]"
-		if _, ok := cutAnnotation(line); ok {
-			var cmd annotation
-
-			cmd, err = extractAnnotation(line)
-			if err != nil {
-				return nil, false, fmt.Errorf("failed to parse annotation line %q: %w", line, err)
-			}
-
+		cmd, ok, err := parseAnnotation(line)
+		if err != nil {
+			return nil, false, fmt.Errorf("failed to parse annotation line %q: %w", line, err)
+		}
+		if ok {
 			switch cmd {
 			case annotationUp:
 				switch stateMachine.get() {
@@ -307,75 +302,55 @@ var (
 
 const annotationMarker = "+goose"
 
-// cutAnnotation reports whether line is an annotation comment and returns the text after the
-// "+goose" marker. A line is an annotation comment when it starts with "--" and the first text
-// after the dashes and whitespace is the marker, in any case. A comment that only mentions the
-// marker later, such as "-- See +goose Up below.", is an ordinary comment.
-//
-// All dashes are skipped, not only the first two, so that a typo such as "--- +goose Down" is
-// still found. extractAnnotation then rejects it with a hint, so that it does not silently
-// become an ordinary comment and move the statements after it into the previous section.
-func cutAnnotation(line string) (string, bool) {
-	s := strings.TrimSpace(line)
-	if !strings.HasPrefix(s, "--") {
-		return "", false
-	}
-	s = strings.TrimLeftFunc(s, func(r rune) bool { return r == '-' || unicode.IsSpace(r) })
-	if len(s) < len(annotationMarker) || !strings.EqualFold(s[:len(annotationMarker)], annotationMarker) {
-		return "", false
-	}
-	return s[len(annotationMarker):], true
-}
-
-// extractAnnotation extracts the annotation from the line.
-// All annotations must be in format: "-- +goose [annotation]"
-// Allowed annotations: Up, Down, StatementBegin, StatementEnd, NO TRANSACTION, ENVSUB ON, ENVSUB OFF
-func extractAnnotation(line string) (annotation, error) {
-	// If line contains leading whitespace - return error.
-	if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
-		return "", fmt.Errorf("%q contains leading whitespace: %w", line, errInvalidAnnotation)
-	}
-
-	cmd, ok := cutAnnotation(line)
+// parseAnnotation returns false for SQL and ordinary comments.
+func parseAnnotation(line string) (annotation, bool, error) {
+	comment, ok := strings.CutPrefix(strings.TrimSpace(line), "--")
 	if !ok {
-		return "", fmt.Errorf("%q is not a '-- +goose' annotation: %w", line, errInvalidAnnotation)
+		return "", false, nil
+	}
+	before, after, ok := strings.Cut(comment, annotationMarker)
+	if !ok {
+		return "", false, nil
 	}
 
-	// Remove any other "--", as earlier versions did, so that "-- +goose Up --" stays valid.
-	cmd = strings.ReplaceAll(cmd, "--", "")
-
-	if strings.Contains(strings.ToLower(cmd), annotationMarker) {
-		return "", fmt.Errorf("%q contains multiple '+goose' annotations: %w", line, errInvalidAnnotation)
+	// Earlier versions removed the marker and all dash pairs, even in "-- Down +goose".
+	// Reject these misplaced markers so that Up cannot run the Down statements.
+	prefix := strings.TrimSpace(before)
+	hasText := strings.TrimLeftFunc(prefix, func(r rune) bool {
+		return r == '-' || unicode.IsSpace(r)
+	}) != ""
+	cmd := strings.ReplaceAll(after, "--", "")
+	if hasText {
+		cmd = strings.ReplaceAll(before, "--", "") + cmd
 	}
-
-	// Remove leading and trailing whitespace from the annotation command.
 	cmd = strings.TrimSpace(cmd)
-
-	if cmd == "" {
-		return "", errEmptyAnnotation
-	}
-
-	a := annotation(cmd)
-
-	for s := range supportedAnnotations {
-		if strings.EqualFold(string(s), string(a)) {
-			// Only the two dashes that start the comment may come before the marker.
-			if hasExtraDashes(line) {
-				return "", fmt.Errorf("%q has extra dashes before '+goose', use %q: %w",
-					line, "-- +goose "+string(s), errInvalidAnnotation)
-			}
-			return s, nil
+	for name := range supportedAnnotations {
+		if !strings.EqualFold(string(name), cmd) {
+			continue
 		}
+		if prefix != "" {
+			reason := "extra dashes before '+goose'"
+			if hasText {
+				reason = "misplaced '+goose' marker"
+			}
+			return "", false, fmt.Errorf("%s, use %q: %w", reason, "-- +goose "+string(name), errInvalidAnnotation)
+		}
+		if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
+			return "", false, fmt.Errorf("%q contains leading whitespace: %w", line, errInvalidAnnotation)
+		}
+		return name, true, nil
 	}
-
-	return "", fmt.Errorf("%q not supported: %w", cmd, errInvalidAnnotation)
-}
-
-// hasExtraDashes reports whether line has more dashes than the leading "--" before the first
-// text, as in "--- +goose Down" or "-- -- +goose Down".
-func hasExtraDashes(line string) bool {
-	rest, _ := strings.CutPrefix(strings.TrimSpace(line), "--")
-	return strings.HasPrefix(strings.TrimLeftFunc(rest, unicode.IsSpace), "-")
+	if hasText {
+		// A comment such as "-- See +goose Up below." only mentions the marker.
+		return "", false, nil
+	}
+	if cmd == "" {
+		return "", false, errEmptyAnnotation
+	}
+	if strings.Contains(cmd, annotationMarker) {
+		return "", false, fmt.Errorf("%q contains multiple '+goose' annotations: %w", line, errInvalidAnnotation)
+	}
+	return "", false, fmt.Errorf("%q not supported: %w", cmd, errInvalidAnnotation)
 }
 
 func missingSemicolonError(state parserState, direction Direction, s string) error {

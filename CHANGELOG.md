@@ -11,13 +11,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Update dependencies. `modernc.org/libc` now matches the version `modernc.org/sqlite` requires
   (#1150)
-- **Breaking:** the `+goose` marker now matches in any case, like the annotation names. Before, a
-  line such as `-- +GOOSE Down` was silently an ordinary comment, so the statements after it ran
-  as part of the Up migration. If a migration uses the marker in another case, its `down` now runs
-  those statements, and `up` on a new database no longer runs them (#1210)
-- **Breaking:** extra dashes before the marker, such as `--- +goose Down` or `-- -- +goose Down`,
-  are now an error that shows the correct line. Before, some of these lines, such as
-  `---- +goose Up`, were accepted (#1210)
+- **Breaking:** Goose rejects extra dashes and misplaced markers in annotations that earlier
+  versions accepted, such as `---- +goose Down` and `-- Down +goose`. The error shows the
+  correct annotation. Treating these lines as comments could make `up` run Down statements (#1210).
 
 ### Fixed
 
