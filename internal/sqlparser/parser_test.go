@@ -190,6 +190,43 @@ SELECT '${GOOSE_TEST_VALUE}';`
 	}
 }
 
+func TestPairedDashesBeforeDown(t *testing.T) {
+	t.Parallel()
+
+	for _, line := range []string{"---- +goose Down", "-- -- +goose Down"} {
+		t.Run(line, func(t *testing.T) {
+			sql := "-- +goose Up\nCREATE TABLE t (id int);\n" + line + "\nDROP TABLE t;"
+			for direction, want := range map[Direction]string{
+				DirectionUp:   "CREATE TABLE t (id int);",
+				DirectionDown: "DROP TABLE t;",
+			} {
+				stmts, _, err := ParseSQLMigration(strings.NewReader(sql), direction, false)
+				require.NoError(t, err, direction.String())
+				require.Equal(t, []string{want}, stmts, direction.String())
+			}
+		})
+	}
+}
+
+// The statement annotations stay active, but the commented SQL must never run.
+func TestCommentedOutDownBlock(t *testing.T) {
+	t.Setenv("CLICKHOUSE_DATABASE", "example")
+	sql := `-- +goose ENVSUB ON
+-- +goose Up
+CREATE TABLE ${CLICKHOUSE_DATABASE}.events (id int);
+-- +goose Down
+-- -- +goose StatementBegin
+-- -- DROP TABLE IF EXISTS ${CLICKHOUSE_DATABASE}.events;
+-- -- +goose StatementEnd`
+
+	up, _, err := ParseSQLMigration(strings.NewReader(sql), DirectionUp, false)
+	require.NoError(t, err)
+	require.Equal(t, []string{"CREATE TABLE example.events (id int);"}, up)
+	down, _, err := ParseSQLMigration(strings.NewReader(sql), DirectionDown, false)
+	require.NoError(t, err)
+	require.Empty(t, down)
+}
+
 // A malformed Down annotation must not move statements into the Up migration.
 func TestMalformedAnnotations(t *testing.T) {
 	t.Parallel()
@@ -209,12 +246,14 @@ func TestMalformedAnnotations(t *testing.T) {
 		{line: `-- See +goose Up and "+goose Down"`, hint: "double quotes"},
 		{line: "-- All goose .sql files are expected to have a -- +goose Up annotation.", hint: "double quotes"},
 		{line: "--- +goose Down", hint: `use "-- +goose Down"`},
-		{line: "---- +goose Down", hint: `use "-- +goose Down"`},
+		{line: "----- +goose Down", hint: `use "-- +goose Down"`},
 		{line: "-- - +goose Down", hint: `use "-- +goose Down"`},
-		{line: "-- -- +goose Down", hint: `use "-- +goose Down"`},
+		{line: "-- - - +goose Down", hint: `use "-- +goose Down"`},
 		{line: "--- +goose statementbegin", hint: `use "-- +goose StatementBegin"`},
 		{line: "--- +GOOSE down", hint: `use "-- +goose Down"`},
 		{line: "-- Down +goose", hint: `use "-- +goose Down"`},
+		{line: "-- ENVSUB ON +goose", hint: `use "-- +goose ENVSUB ON"`},
+		{line: "-- -- ENVSUB OFF +goose", hint: `use "-- +goose ENVSUB OFF"`},
 		{line: "-- Do+goosewn", hint: `use "-- +goose Down"`},
 		{line: "-- no transaction +goose", hint: `use "-- +goose NO TRANSACTION"`},
 	}

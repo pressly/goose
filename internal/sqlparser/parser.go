@@ -314,15 +314,17 @@ func parseAnnotation(line string) (annotation, bool, error) {
 		return "", false, nil
 	}
 
-	// Earlier versions removed the marker and all dash pairs, even in "-- Down +goose".
-	// Reject these misplaced markers so that Up cannot run the Down statements.
+	// Keep "-- -- +goose Down" and "---- +goose Down" active, as in earlier versions.
+	// Ignoring these annotations would move rollback statements into Up.
+	before = strings.ReplaceAll(before, "--", "")
 	prefix := strings.TrimSpace(before)
 	hasText := strings.TrimLeftFunc(prefix, func(r rune) bool {
 		return r == '-' || unicode.IsSpace(r)
 	}) != ""
 	cmd := strings.ReplaceAll(after, "--", "")
 	if hasText {
-		cmd = strings.ReplaceAll(before, "--", "") + cmd
+		// Recover the name in "-- Down +goose" so the error can suggest the correct annotation.
+		cmd = before + cmd
 	}
 	cmd = strings.TrimSpace(cmd)
 	for name := range supportedAnnotations {

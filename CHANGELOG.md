@@ -16,9 +16,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   that follow this marker during `down` instead of `up`. Mixed case markers can also disable
   transactions or change environment variable substitution. Goose now rejects unknown,
   duplicate, or indented annotations with mixed case markers (#1213).
-- **Breaking:** Goose rejects extra dashes and misplaced markers in annotations that earlier
-  versions accepted, such as `---- +goose Down` and `-- Down +goose`. The error shows the
-  correct annotation. Treating these lines as comments could make `up` run Down statements (#1210).
+- **Breaking:** Goose rejects misplaced markers such as `-- Down +goose` and
+  `-- ENVSUB ON +goose`. The error shows the correct annotation. Extra pairs of dashes
+  still leave annotations such as `-- -- +goose Down` active (#1210).
 
 ### Fixed
 
