@@ -1,8 +1,34 @@
 package main
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/pressly/goose/v3/internal/sqlparser"
+	"github.com/stretchr/testify/require"
 )
+
+func TestInitMigrationParses(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "migrations")
+	require.NoError(t, gooseInit(dir))
+	files, err := filepath.Glob(filepath.Join(dir, "*_initial.sql"))
+	require.NoError(t, err)
+	require.Len(t, files, 1)
+	data, err := os.ReadFile(files[0])
+	require.NoError(t, err)
+
+	for direction, want := range map[sqlparser.Direction]string{
+		sqlparser.DirectionUp:   "SELECT 'up SQL query';",
+		sqlparser.DirectionDown: "SELECT 'down SQL query';",
+	} {
+		stmts, useTx, err := sqlparser.ParseSQLMigration(bytes.NewReader(data), direction, false)
+		require.NoError(t, err, direction.String())
+		require.True(t, useTx)
+		require.Equal(t, []string{want}, stmts)
+	}
+}
 
 func TestFirstNonEmpty(t *testing.T) {
 	tests := []struct {
