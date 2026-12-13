@@ -197,11 +197,6 @@ These commands do not connect to the database. They need no driver and no connec
 Run `goose init` in a new project. It creates `migrations` and a timestamped SQL file.
 Use `-dir` to specify another directory. The directory must not already exist.
 
-:::note
-If `validate` reports an invalid annotation in the starter file, remove the introductory comments.
-Keep the line that starts with `-- +goose Up` and replace the sample SQL.
-:::
-
 ### create
 
 Create a migration file from a template. The type is `sql` or `go`.
