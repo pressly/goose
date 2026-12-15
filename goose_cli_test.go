@@ -1,6 +1,7 @@
 package goose_test
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -217,8 +218,11 @@ func init() { goose.AddMigrationContext(nil, nil) }
 		if err := exec.Command("mkfifo", filepath.Join(dir, "pipe.go")).Run(); err != nil {
 			t.Logf("no named pipe: %v", err)
 		}
-		_, err := cli.run("-dir="+dir, "validate")
-		require.NoError(t, err)
+		// Stop the command if it blocks, so the test fails fast and leaves no process behind.
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		out, err := exec.CommandContext(ctx, cli.binaryPath, "-dir="+dir, "validate").CombinedOutput()
+		require.NoError(t, err, string(out))
 	})
 
 	t.Run("create_and_fix", func(t *testing.T) {

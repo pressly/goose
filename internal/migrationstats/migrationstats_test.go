@@ -439,6 +439,21 @@ func TestParsingNewGoMigrationArguments(t *testing.T) {
 	require.True(t, g.constructed)
 }
 
+func TestParsingSecondInit(t *testing.T) {
+	t.Parallel()
+	// The registration can be in any init function, not only the first one.
+	input := "package migrations\n\nimport \"github.com/pressly/goose/v3\"\n\n" +
+		"func init() { setup() }\n\n" +
+		"func init() { goose.AddMigrationNoTxContext(up, nil) }\n"
+	g, err := parseGoFile(strings.NewReader(input))
+	require.NoError(t, err)
+	require.False(t, g.constructed)
+	require.NotNil(t, g.useTx)
+	require.False(t, *g.useTx)
+	require.False(t, g.upFuncNil)
+	require.True(t, g.downFuncNil)
+}
+
 func TestParsingNewGoMigrationError(t *testing.T) {
 	t.Parallel()
 	const header = "package migrations\n\nimport \"github.com/pressly/goose/v3\"\n\n"
@@ -464,6 +479,12 @@ func TestParsingNewGoMigrationError(t *testing.T) {
 			name:    "second_init_error_and_new_go_migration",
 			input:   header + "func init() { setup() }\n\nfunc init() {\n\tgoose.AddMigrationContext(up, nil)\n\tgoose.AddMigration(up, nil)\n}\n\nvar m = goose.NewGoMigration(1, nil, nil)\n",
 			wantErr: "found duplicate registered functions",
+		},
+		{
+			// A method named init is not a package init function.
+			name:    "method_named_init",
+			input:   header + "type registry struct{}\n\nfunc (registry) init() { goose.AddMigrationContext(up, nil) }\n",
+			wantErr: "no goose migration found",
 		},
 		{
 			name:    "init_without_registration_and_no_call",
