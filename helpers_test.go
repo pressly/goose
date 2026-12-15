@@ -14,6 +14,8 @@ func TestCamelSnake(t *testing.T) {
 	}{
 		{in: "Add updated_at to users table", camel: "AddUpdatedAtToUsersTable", snake: "add_updated_at_to_users_table"},
 		{in: "$()&^%(_--crazy__--input$)", camel: "CrazyInput", snake: "crazy_input"},
+		{in: "add index on users(email)", camel: "AddIndexOnUsersEmail", snake: "add_index_on_users_email"},
+		{in: "drop users!", camel: "DropUsers", snake: "drop_users"},
 	}
 
 	for _, test := range tt {
