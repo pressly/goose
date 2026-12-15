@@ -17,15 +17,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Custom binaries can run the `validate` command with `goose.Run` and `goose.RunContext`. In a
   custom binary, each Go migration file must be registered. `goose DRIVER DBSTRING validate` no
   longer fails with "no such command": it ignores the driver and connection string (#807)
-- `goose validate` accepts Go migrations built with `goose.NewGoMigration`, which an application
-  passes to the Provider with `goose.WithGoMigrations`. Before, it failed with "no init function".
-  The version in `goose.NewGoMigration` must match the version in the filename.
-- `goose validate` reports a Go file without a valid version prefix, such as `0002-users.go`, if it
-  registers a migration in `init`. goose takes the version of such a migration from the filename.
-  Helper files without a registration, such as `helpers.go`, are still skipped.
+- `goose validate` accepts a Go migration file that calls `goose.NewGoMigration`, for migrations
+  that an application passes to the Provider with `goose.WithGoMigrations`. Before, it failed with
+  "no init function". If the version in the call is a number or a constant in the same file, it must
+  match the version in the filename.
 - `goose validate` skips `*_test.go` files when it scans a directory.
 - `goose validate` skips Go files without a valid version prefix, such as `helpers.go`, when it
-  scans a directory. The migration commands already skip these files.
+  scans a directory, unless the file registers a migration in `init`. The migration commands
+  already skip these files. goose takes the version of a migration registered in `init` from the
+  filename, so `validate` reports such a file, for example `0002-users.go`.
 - The Provider returns an error for a Go migration registered from a file without a valid version
   prefix, such as `0002-users.go`. Before, it listed the migration as version 0, and `Up` did not
   apply it unless versioning was disabled. The legacy API already returns this error.

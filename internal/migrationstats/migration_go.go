@@ -43,21 +43,20 @@ func parseGoFile(r io.Reader) (*goMigration, error) {
 	if err != nil {
 		return nil, err
 	}
-	// A migration registered in init, with one of the goose.AddMigration functions.
-	var initErr error
+	var initFunc *ast.FuncDecl
 	for _, decl := range astFile.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
 		if !ok || fn == nil || fn.Name == nil {
 			continue
 		}
 		if fn.Name.Name == "init" {
-			gf, err := parseInitFunc(fn)
-			if err == nil {
-				return gf, nil
-			}
-			initErr = err
+			initFunc = fn
 			break
 		}
+	}
+	// A migration registered in init, with one of the goose.AddMigration functions.
+	if initFunc != nil && initRegisters(initFunc) {
+		return parseInitFunc(initFunc)
 	}
 	// A migration built with goose.NewGoMigration, which the application passes to the Provider
 	// with goose.WithGoMigrations. The call can be anywhere in the file.
@@ -67,10 +66,38 @@ func parseGoFile(r io.Reader) (*goMigration, error) {
 		return parseNewGoMigration(calls[0], fileConstants(astFile))
 	case len(calls) > 1:
 		return nil, fmt.Errorf("found %d calls to goose.NewGoMigration: expected 1 for each file", len(calls))
-	case initErr != nil:
-		return nil, initErr
+	case initFunc != nil:
+		// Report the problem with init, as before.
+		return parseInitFunc(initFunc)
 	}
 	return nil, errors.New("no goose migration found: expected an init function that calls goose.AddMigrationContext, or a call to goose.NewGoMigration")
+}
+
+// initRegisters reports whether init calls one of the goose.AddMigration functions, with any
+// package name, the same as parseInitFunc.
+func initRegisters(fd *ast.FuncDecl) bool {
+	if fd.Body == nil {
+		return false
+	}
+	for _, statement := range fd.Body.List {
+		expr, ok := statement.(*ast.ExprStmt)
+		if !ok {
+			continue
+		}
+		call, ok := expr.X.(*ast.CallExpr)
+		if !ok {
+			continue
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			continue
+		}
+		switch sel.Sel.Name {
+		case registerGoFuncName, registerGoFuncNameNoTx, registerGoFuncNameContext, registerGoFuncNameNoTxContext:
+			return true
+		}
+	}
+	return false
 }
 
 // RegistersByFilename reports whether the Go source registers a migration in init with one of the
@@ -180,6 +207,30 @@ func fileConstants(astFile *ast.File) map[string]int64 {
 	return consts
 }
 
+// versionArg returns the value of the version argument of goose.NewGoMigration, if it is known in
+// this file: an integer literal, a constant of this file, a negative value or an int64 conversion of
+// one of these.
+func versionArg(expr ast.Expr, consts map[string]int64) (int64, bool) {
+	switch e := ast.Unparen(expr).(type) {
+	case *ast.BasicLit:
+		return intLiteral(e)
+	case *ast.Ident:
+		v, ok := consts[e.Name]
+		return v, ok
+	case *ast.UnaryExpr:
+		if e.Op == token.SUB {
+			if v, ok := versionArg(e.X, consts); ok {
+				return -v, true
+			}
+		}
+	case *ast.CallExpr:
+		if fn, ok := e.Fun.(*ast.Ident); ok && fn.Name == "int64" && len(e.Args) == 1 {
+			return versionArg(e.Args[0], consts)
+		}
+	}
+	return 0, false
+}
+
 func intLiteral(expr ast.Expr) (int64, bool) {
 	lit, ok := ast.Unparen(expr).(*ast.BasicLit)
 	if !ok || lit.Kind != token.INT {
@@ -196,15 +247,8 @@ func parseNewGoMigration(call *ast.CallExpr, consts map[string]int64) (*goMigrat
 		return nil, fmt.Errorf("goose.NewGoMigration has 3 arguments: got %d", len(call.Args))
 	}
 	gf := &goMigration{name: "NewGoMigration"}
-	switch arg := ast.Unparen(call.Args[0]).(type) {
-	case *ast.BasicLit:
-		if v, ok := intLiteral(arg); ok {
-			gf.version = &v
-		}
-	case *ast.Ident:
-		if v, ok := consts[arg.Name]; ok {
-			gf.version = &v
-		}
+	if v, ok := versionArg(call.Args[0], consts); ok {
+		gf.version = &v
 	}
 	up, err := parseGoFunc(call.Args[1])
 	if err != nil {

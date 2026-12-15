@@ -198,16 +198,24 @@ func init() { goose.AddMigrationContext(nil, nil) }
 	})
 	t.Run("validate_new_go_migration", func(t *testing.T) {
 		t.Parallel()
-		dir := t.TempDir()
-		migration := []byte(`package migrations
-import "github.com/pressly/goose/v3"
-var Migration2 = goose.NewGoMigration(2, &goose.GoFunc{RunDB: up}, nil)
-`)
-		require.NoError(t, os.WriteFile(filepath.Join(dir, "00002_users.go"), migration, 0644))
-		out, err := cli.run("-v", "-dir="+dir, "validate")
+		// The directory has migrations built with goose.NewGoMigration, and helper files without a
+		// version, such as helpers.go.
+		out, err := cli.run("-v", "-dir=internal/migrationstats/testdata", "validate")
 		require.NoError(t, err)
-		require.Regexp(t, `go\s+✘\s+1\s+0\s+00002_users.go`, out)
+		require.Regexp(t, `go\s+✘\s+1\s+1\s+00003_run_db.go`, out)
+		require.NotContains(t, out, "helpers.go")
 	})
+
+	t.Run("validate_unreadable_helper", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "00001_a.sql"), []byte("-- +goose Up\nSELECT 1;\n"), 0644))
+		// An editor lock file is a symbolic link to a file that does not exist.
+		require.NoError(t, os.Symlink(filepath.Join(dir, "missing"), filepath.Join(dir, ".#helpers.go")))
+		_, err := cli.run("-dir="+dir, "validate")
+		require.NoError(t, err)
+	})
+
 	t.Run("create_and_fix", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()

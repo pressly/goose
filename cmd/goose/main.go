@@ -407,11 +407,7 @@ func gatherFilenames(filename string) ([]string, error) {
 					if _, err := goose.NumericComponent(file); err != nil {
 						// A file that registers a migration in init is not a helper: goose takes the
 						// version of that migration from the filename.
-						registers, openErr := registersByFilename(file)
-						if openErr != nil {
-							return nil, openErr
-						}
-						if registers {
+						if registersByFilename(file) {
 							return nil, fmt.Errorf("failed to get version from file %q: %w: the file registers a Go migration, so its name must start with a version and an underscore, such as 00002_users.go", file, err)
 						}
 						continue
@@ -428,14 +424,14 @@ func gatherFilenames(filename string) ([]string, error) {
 }
 
 // registersByFilename reports whether the Go file registers a migration in init with one of the
-// goose.AddMigration functions.
-func registersByFilename(filename string) (bool, error) {
+// goose.AddMigration functions. A file that cannot be read, such as an editor lock file, does not.
+func registersByFilename(filename string) bool {
 	f, err := os.Open(filename)
 	if err != nil {
-		return false, err
+		return false
 	}
 	defer f.Close()
-	return migrationstats.RegistersByFilename(f), nil
+	return migrationstats.RegistersByFilename(f)
 }
 
 func printValidate(filename string, verbose bool) error {
