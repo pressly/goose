@@ -220,6 +220,23 @@ func TestCollectMigrations(t *testing.T) {
 		require.EqualValues(t, 1002, all[0].Version)
 		require.EqualValues(t, 1003, all[1].Version)
 	})
+	t.Run("duplicate_versions", func(t *testing.T) {
+		// https://github.com/pressly/goose/issues/1203
+		t.Cleanup(func() { clearMap(registeredGoMigrations) })
+		AddNamedMigrationContext("00002_c.go", nil, nil)
+		tmp := t.TempDir()
+		createEmptyFile(t, tmp, "00001_a.sql")
+		createEmptyFile(t, tmp, "00001_b.sql")
+		createEmptyFile(t, tmp, "00002_c.sql")
+		createEmptyFile(t, tmp, "00002_c.go")
+		createEmptyFile(t, tmp, "00002_d.go")
+		_, err := collectMigrationsFS(os.DirFS(tmp), ".", 0, math.MaxInt64, registeredGoMigrations)
+		require.EqualError(t, err, ""+
+			"found duplicate migration version 1: 00001_a.sql, 00001_b.sql\n"+
+			"found duplicate migration version 2: 00002_c.sql, 00002_c.go, 00002_d.go",
+		)
+		require.Equal(t, "00002_c.go", registeredGoMigrations[2].Source)
+	})
 }
 
 func TestVersionFilter(t *testing.T) {

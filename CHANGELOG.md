@@ -12,6 +12,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Update dependencies. `modernc.org/libc` now matches the version `modernc.org/sqlite` requires
   (#1150)
 
+### Fixed
+
+- Duplicate migration versions return an error instead of a panic, and `goose validate` reports
+  them (#1203)
+
 ### Removed
 
 - **Breaking:** remove `pkg/dockermanage`. Use

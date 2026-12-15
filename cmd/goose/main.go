@@ -20,6 +20,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/mfridman/xflag"
 	"github.com/pressly/goose/v3"
+	"github.com/pressly/goose/v3/internal/gooseutil"
 	"github.com/pressly/goose/v3/internal/migrationstats"
 )
 
@@ -405,6 +406,13 @@ func printValidate(filename string, verbose bool) error {
 		false,
 	)
 	if err != nil {
+		return err
+	}
+	versions := gooseutil.NewVersionCheck(len(stats))
+	for _, s := range stats {
+		versions.Add(s.Version, s.FileName)
+	}
+	if err := versions.Err(); err != nil {
 		return err
 	}
 	// TODO(mf): we should introduce a --debug flag, which allows printing
