@@ -201,7 +201,7 @@ func init() { goose.AddMigrationContext(nil, nil) }
 		t.Parallel()
 		// The directory has migrations built with goose.NewGoMigration, and helper files without a
 		// version, such as helpers.go.
-		out, err := cli.run("-v", "-dir=internal/migrationstats/testdata", "validate")
+		out, err := cli.run("-v", "-dir=internal/goparser/testdata", "validate")
 		require.NoError(t, err)
 		require.Regexp(t, `go\s+-\s+-\s+-\s+00001_package_var.go`, out)
 		require.NotContains(t, out, "helpers.go")

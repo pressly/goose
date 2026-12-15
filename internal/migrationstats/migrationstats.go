@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/pressly/goose/v3"
+	"github.com/pressly/goose/v3/internal/goparser"
 )
 
 // FileWalker walks all files for GatherStats.
@@ -53,16 +54,16 @@ func GatherStats(fw FileWalker, debug bool) ([]*Stats, error) {
 			up, down = m.upCount, m.downCount
 			tx = m.useTx
 		case ".go":
-			m, err := parseGoFile(r)
+			m, err := goparser.Parse(r)
 			if err != nil {
 				return fmt.Errorf("failed to parse file %q: %w", filename, err)
 			}
-			if m.constructed {
+			if m.Constructed {
 				constructed = true
 				break
 			}
-			up, down = nilAsNumber(m.upFuncNil), nilAsNumber(m.downFuncNil)
-			tx = *m.useTx
+			up, down = nilAsNumber(m.UpFuncNil), nilAsNumber(m.DownFuncNil)
+			tx = m.UseTx
 		}
 		stats = append(stats, &Stats{
 			FileName:    filename,
