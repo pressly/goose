@@ -1,6 +1,5 @@
-// Package gooseutil provides utility functions we want to keep internal to the package. It's
-// intended to be a collection of well-tested helper functions.
-package gooseutil
+// Package versions checks for duplicate migration versions and determines which migrations to apply.
+package versions
 
 import (
 	"fmt"
@@ -10,13 +9,10 @@ import (
 	"strings"
 )
 
-// UpVersions returns a list of migrations to apply based on the versions in the filesystem and the
-// versions in the database. The target version can be used to specify a target version. In most
-// cases this will be math.MaxInt64.
-//
-// The allowMissing flag can be used to allow missing migrations as part of the list of migrations
-// to apply. Otherwise, an error will be returned if there are missing migrations in the database.
-func UpVersions(
+// ResolveUp returns the migration versions to apply, in ascending order.
+// Set target to math.MaxInt64 to include all pending versions.
+// If allowMissing is false, ResolveUp reports missing migrations below the current database version.
+func ResolveUp(
 	fsysVersions []int64,
 	dbVersions []int64,
 	target int64,

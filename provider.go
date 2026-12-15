@@ -16,8 +16,8 @@ import (
 
 	"github.com/pressly/goose/v3/database"
 	"github.com/pressly/goose/v3/internal/controller"
-	"github.com/pressly/goose/v3/internal/gooseutil"
 	"github.com/pressly/goose/v3/internal/sqlparser"
+	"github.com/pressly/goose/v3/internal/versions"
 	"go.uber.org/multierr"
 )
 
@@ -389,7 +389,7 @@ func (p *Provider) up(
 		if len(dbMigrations) == 0 {
 			return nil, errMissingZeroVersion
 		}
-		versions, err := gooseutil.UpVersions(
+		pending, err := versions.ResolveUp(
 			getVersionsFromMigrations(p.migrations),     // fsys versions
 			getVersionsFromListMigrations(dbMigrations), // db versions
 			version,
@@ -398,7 +398,7 @@ func (p *Provider) up(
 		if err != nil {
 			return nil, err
 		}
-		for _, v := range versions {
+		for _, v := range pending {
 			m, err := p.getMigration(v)
 			if err != nil {
 				return nil, err
@@ -576,7 +576,7 @@ func (p *Provider) hasPending(ctx context.Context) (_ bool, retErr error) {
 	if err != nil {
 		return false, err
 	}
-	apply, err := gooseutil.UpVersions(
+	apply, err := versions.ResolveUp(
 		getVersionsFromMigrations(p.migrations),     // fsys versions
 		getVersionsFromListMigrations(dbMigrations), // db versions
 		math.MaxInt64,
