@@ -16,15 +16,17 @@ func validate(dir string) error {
 		return err
 	}
 	for _, m := range migrations {
+		if m.Registered {
+			// A registered Go migration is built into the binary, so there is no file to check.
+			continue
+		}
 		switch filepath.Ext(m.Source) {
 		case ".sql":
 			if _, err := sqlparser.ParseAllFromFS(baseFS, m.Source, false); err != nil {
 				return err
 			}
 		case ".go":
-			if !m.Registered {
-				return fmt.Errorf("go migration %q must be registered and built into a custom binary (see https://github.com/pressly/goose/tree/master/examples/go-migrations)", m.Source)
-			}
+			return fmt.Errorf("go migration %q must be registered and built into a custom binary (see https://github.com/pressly/goose/tree/master/examples/go-migrations)", m.Source)
 		}
 	}
 	return nil
