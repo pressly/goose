@@ -14,12 +14,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- Custom binaries can run the `validate` command with `goose.Run` and `goose.RunContext`. In a
-  custom binary, each Go migration file must be registered. `goose DRIVER DBSTRING validate` no
-  longer fails with "no such command": it ignores the driver and connection string (#807)
-- `goose validate` skips `*_test.go` files when it scans a directory.
-- `goose validate` skips Go files without a valid version prefix, such as `helpers.go`, when it
-  scans a directory. The migration commands already skip these files.
+- `goose validate` works with more project layouts:
+  - Custom binaries can run it with `goose.Run` and `goose.RunContext`. Each Go migration file
+    must be registered. `goose DRIVER DBSTRING validate` ignores the driver and connection string,
+    and no longer fails with "no such command" (#807)
+  - It accepts Go migration files that call `goose.NewGoMigration`, for the Provider with
+    `goose.WithGoMigrations`. Before, it failed with "no init function". `goose.NewProvider`
+    checks the arguments of the call when the application starts.
+  - In a directory, it skips `*_test.go` files and Go files without a version prefix, such as
+    `helpers.go`. A file such as `0002-users.go` that calls `goose.AddMigrationContext` (or another
+    function that takes the version from the filename) in `init` is still an error.
 - The Provider returns an error for a Go migration registered from a file without a valid version
   prefix, such as `0002-users.go`. Before, it listed the migration as version 0, and `Up` did not
   apply it unless versioning was disabled. The legacy API already returns this error.

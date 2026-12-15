@@ -405,6 +405,11 @@ func gatherFilenames(filename string) ([]string, error) {
 				// migration collectors do. SQL files without a valid version stay an error.
 				if filepath.Ext(file) == ".go" {
 					if _, err := goose.NumericComponent(file); err != nil {
+						// A file that registers a migration in init is not a helper: goose takes the
+						// version of that migration from the filename.
+						if registersByFilename(file) {
+							return nil, fmt.Errorf("failed to get version from file %q: %w: the file registers a Go migration, so its name must start with a version and an underscore, such as 00002_users.go", file, err)
+						}
 						continue
 					}
 				}
@@ -416,6 +421,21 @@ func gatherFilenames(filename string) ([]string, error) {
 	}
 	sort.Strings(filenames)
 	return filenames, nil
+}
+
+// registersByFilename reports whether the Go file registers a migration in init with one of the
+// goose.AddMigration functions. A file that is not a regular file, or cannot be read, such as an
+// editor lock file, does not.
+func registersByFilename(filename string) bool {
+	if info, err := os.Stat(filename); err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	f, err := os.Open(filename)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	return migrationstats.RegistersByFilename(f)
 }
 
 func printValidate(filename string, verbose bool) error {
@@ -447,15 +467,19 @@ func printValidate(filename string, verbose bool) error {
 	fmt.Fprintf(w, fmtPattern, "Type", "Txn", "Up", "Down", "Name")
 	fmt.Fprintf(w, fmtPattern, "────", "───", "──", "────", "────")
 	for _, m := range stats {
-		txnStr := "✔"
+		var txnStr, upStr, downStr any = "✔", m.UpCount, m.DownCount
 		if !m.Tx {
 			txnStr = "✘"
+		}
+		if m.Constructed {
+			// goose.NewProvider checks a goose.NewGoMigration migration, not validate.
+			txnStr, upStr, downStr = "-", "-", "-"
 		}
 		fmt.Fprintf(w, fmtPattern,
 			strings.TrimPrefix(filepath.Ext(m.FileName), "."),
 			txnStr,
-			m.UpCount,
-			m.DownCount,
+			upStr,
+			downStr,
 			filepath.Base(m.FileName),
 		)
 	}

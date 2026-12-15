@@ -1,6 +1,7 @@
 package goose_test
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -183,12 +184,47 @@ func init() { goose.AddMigrationContext(nil, nil) }
 		_, err = cli.run("-dir="+filepath.Join(dir, "helpers.go"), "validate")
 		require.ErrorContains(t, err, `failed to get version from file`)
 
+		// A file without a valid version that registers a migration is an error, because goose takes
+		// the version of the migration from the filename.
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "0002-users.go"), migration, 0644))
+		_, err = cli.run("-dir="+dir, "validate")
+		require.ErrorContains(t, err, `0002-users.go": no filename separator '_' found: the file registers a Go migration, so its name must start with a version and an underscore, such as 00002_users.go`)
+		require.NoError(t, os.Remove(filepath.Join(dir, "0002-users.go")))
+
 		// SQL files without a version stay an error.
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "seed.sql"), []byte("-- +goose Up\nSELECT 1;\n"), 0644))
 		_, err = cli.run("-dir="+dir, "validate")
 		require.ErrorContains(t, err, `failed to get version from file`)
 		require.ErrorContains(t, err, "seed.sql")
 	})
+	t.Run("validate_new_go_migration", func(t *testing.T) {
+		t.Parallel()
+		// The directory has migrations built with goose.NewGoMigration, and helper files without a
+		// version, such as helpers.go.
+		out, err := cli.run("-v", "-dir=internal/migrationstats/testdata", "validate")
+		require.NoError(t, err)
+		require.Regexp(t, `go\s+-\s+-\s+-\s+00001_package_var.go`, out)
+		require.NotContains(t, out, "helpers.go")
+	})
+
+	t.Run("validate_unreadable_helper", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "00001_a.sql"), []byte("-- +goose Up\nSELECT 1;\n"), 0644))
+		// An editor lock file is a symbolic link to a file that does not exist.
+		require.NoError(t, os.Symlink(filepath.Join(dir, "missing"), filepath.Join(dir, ".#helpers.go")))
+		// validate does not open a file that is not a regular file. A named pipe without a writer
+		// blocks when it is opened. The test makes one only if the mkfifo command is available.
+		if err := exec.Command("mkfifo", filepath.Join(dir, "pipe.go")).Run(); err != nil {
+			t.Logf("no named pipe: %v", err)
+		}
+		// Stop the command if it blocks, so the test fails fast and leaves no process behind.
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		out, err := exec.CommandContext(ctx, cli.binaryPath, "-dir="+dir, "validate").CombinedOutput()
+		require.NoError(t, err, string(out))
+	})
+
 	t.Run("create_and_fix", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
