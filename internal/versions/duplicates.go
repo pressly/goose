@@ -1,4 +1,4 @@
-package gooseutil
+package versions
 
 import (
 	"errors"
@@ -8,22 +8,22 @@ import (
 	"strings"
 )
 
-// VersionCheck tracks the source paths of duplicate migration versions.
-type VersionCheck struct {
+// DuplicateCheck tracks the source paths of duplicate migration versions.
+type DuplicateCheck struct {
 	first      map[int64]string
 	duplicates map[int64][]string
 }
 
-// NewVersionCheck prepares a check for the expected number of migrations.
-func NewVersionCheck(size int) *VersionCheck {
-	return &VersionCheck{
+// NewDuplicateCheck prepares a check for the expected number of migrations.
+func NewDuplicateCheck(size int) *DuplicateCheck {
+	return &DuplicateCheck{
 		first:      make(map[int64]string, size),
 		duplicates: make(map[int64][]string),
 	}
 }
 
 // Add records a migration version and its source path.
-func (c *VersionCheck) Add(version int64, path string) {
+func (c *DuplicateCheck) Add(version int64, path string) {
 	first, ok := c.first[version]
 	if !ok {
 		c.first[version] = path
@@ -37,7 +37,7 @@ func (c *VersionCheck) Add(version int64, path string) {
 }
 
 // Err lists all duplicate versions in ascending order.
-func (c *VersionCheck) Err() error {
+func (c *DuplicateCheck) Err() error {
 	if len(c.duplicates) == 0 {
 		return nil
 	}
