@@ -12,41 +12,47 @@ import (
 // ResolveUp returns the migration versions to apply, in ascending order.
 // Set target to math.MaxInt64 to include all pending versions.
 // If allowMissing is false, ResolveUp reports missing migrations below the current database version.
+// The input slices can be in any order, and ResolveUp does not change them.
 func ResolveUp(
 	fsysVersions []int64,
 	dbVersions []int64,
 	target int64,
 	allowMissing bool,
 ) ([]int64, error) {
-	// Sort the list of versions in the filesystem. This should already be sorted, but we do this
-	// just in case.
-	slices.Sort(fsysVersions)
-
-	// dbAppliedVersions is a map of all applied migrations in the database.
+	// dbAppliedVersions is a map of all applied migrations in the database. dbMaxVersion is the
+	// highest applied version, or 0 for an empty database.
 	dbAppliedVersions := make(map[int64]bool, len(dbVersions))
 	var dbMaxVersion int64
 	for _, v := range dbVersions {
 		dbAppliedVersions[v] = true
-		if v > dbMaxVersion {
-			dbMaxVersion = v
-		}
+		dbMaxVersion = max(dbMaxVersion, v)
 	}
 
-	// Get a list of migrations that are missing from the database. A missing migration is one that
-	// has a version less than the max version in the database and has not been applied.
+	// Split the migrations that are not applied into two groups:
+	//
+	//   - missing: a version less than the max version in the database. These are out-of-order
+	//     migrations.
+	//   - pending: a version greater than the max version in the database. These are new
+	//     migrations.
 	//
 	// In most cases the target version is math.MaxInt64, but it can be used to specify a target
 	// version. In which case we respect the target version and only surface migrations up to and
 	// including that target.
-	var missing []int64
+	var missing, pending []int64
 	for _, v := range fsysVersions {
-		if dbAppliedVersions[v] {
+		if dbAppliedVersions[v] || v > target {
 			continue
 		}
-		if v < dbMaxVersion && v <= target {
+		// A version equal to dbMaxVersion is in neither group. It is applied, or it is 0 and the
+		// database is empty.
+		switch {
+		case v < dbMaxVersion:
 			missing = append(missing, v)
+		case v > dbMaxVersion:
+			pending = append(pending, v)
 		}
 	}
+	slices.Sort(missing)
 
 	// feat(mf): It is very possible someone may want to apply ONLY new migrations and skip missing
 	// migrations entirely. At the moment this is not supported, but leaving this comment because
@@ -59,56 +65,31 @@ func ResolveUp(
 		return nil, newMissingError(missing, dbMaxVersion, target)
 	}
 
-	var out []int64
-
-	// 1. Add missing migrations to the list of migrations to apply, if any.
-	out = append(out, missing...)
-
-	// 2. Add new migrations to the list of migrations to apply, if any.
-	for _, v := range fsysVersions {
-		if dbAppliedVersions[v] {
-			continue
-		}
-		if v > dbMaxVersion && v <= target {
-			out = append(out, v)
-		}
-	}
-	// 3. Sort the list of migrations to apply.
+	// Apply missing migrations first, then new migrations, in ascending order.
+	out := append(missing, pending...)
 	slices.Sort(out)
-
 	return out, nil
 }
 
-func newMissingError(
-	missing []int64,
-	dbMaxVersion int64,
-	target int64,
-) error {
-	slices.Sort(missing)
-
-	collected := make([]string, 0, len(missing))
-	for _, v := range missing {
-		collected = append(collected, strconv.FormatInt(v, 10))
+// newMissingError returns an error that lists the missing versions. missing must be sorted and not
+// empty.
+func newMissingError(missing []int64, dbMaxVersion, target int64) error {
+	noun, label := "migration", "version"
+	if len(missing) > 1 {
+		noun, label = "migrations", "versions"
 	}
 
-	msg := "migration"
-	if len(collected) > 1 {
-		msg += "s"
+	strs := make([]string, len(missing))
+	for i, v := range missing {
+		strs[i] = strconv.FormatInt(v, 10)
 	}
 
-	var versionsMsg string
-	if len(collected) > 1 {
-		versionsMsg = "versions " + strings.Join(collected, ",")
-	} else {
-		versionsMsg = "version " + collected[0]
-	}
-
-	desiredMsg := fmt.Sprintf("database version (%d)", dbMaxVersion)
+	desired := fmt.Sprintf("database version (%d)", dbMaxVersion)
 	if target != math.MaxInt64 {
-		desiredMsg += fmt.Sprintf(", with target version (%d)", target)
+		desired += fmt.Sprintf(", with target version (%d)", target)
 	}
 
-	return fmt.Errorf("detected %d missing (out-of-order) %s lower than %s: %s",
-		len(missing), msg, desiredMsg, versionsMsg,
+	return fmt.Errorf("detected %d missing (out-of-order) %s lower than %s: %s %s",
+		len(missing), noun, desired, label, strings.Join(strs, ","),
 	)
 }
