@@ -428,6 +428,17 @@ func TestParsingNewGoMigration(t *testing.T) {
 	require.Equal(t, int64(5), stats[4].Version)
 }
 
+func TestParsingNewGoMigrationArguments(t *testing.T) {
+	t.Parallel()
+	// validate does not read the arguments of goose.NewGoMigration. goose.NewProvider checks them
+	// when the application starts.
+	input := "package migrations\n\nimport \"github.com/pressly/goose/v3\"\n\n" +
+		"var m = goose.NewGoMigration(-7, &goose.GoFunc{RunTx: up, RunDB: up}, nil, 4)\n"
+	g, err := parseGoFile(strings.NewReader(input))
+	require.NoError(t, err)
+	require.True(t, g.constructed)
+}
+
 func TestParsingNewGoMigrationError(t *testing.T) {
 	t.Parallel()
 	const header = "package migrations\n\nimport \"github.com/pressly/goose/v3\"\n\n"

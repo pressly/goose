@@ -21,15 +21,16 @@ type Stats struct {
 	// Version is the version of the migration.
 	Version int64
 	// Tx is true if the .sql migration file has no +goose NO TRANSACTION annotation, or the .go
-	// migration file does not call AddMigrationNoTx.
+	// migration file does not call AddMigrationNoTx or AddMigrationNoTxContext. It is not set if
+	// Constructed is true.
 	Tx bool
 	// UpCount is the number of statements in the Up migration.
 	UpCount int
 	// DownCount is the number of statements in the Down migration.
 	DownCount int
-	// Constructed is true for a .go migration file that calls goose.NewGoMigration. goose checks
-	// the arguments of this call when the application creates the Provider, so Tx, UpCount and
-	// DownCount are not set.
+	// Constructed is true for a .go migration file that calls goose.NewGoMigration and does not
+	// register a migration in init. goose checks the arguments of this call when the application
+	// creates the Provider, so Tx, UpCount and DownCount are not set.
 	Constructed bool
 }
 

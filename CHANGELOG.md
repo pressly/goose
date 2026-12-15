@@ -14,8 +14,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- `goose validate` works with more project layouts and checks Go migrations the way goose runs
-  them:
+- `goose validate` works with more project layouts:
   - Custom binaries can run it with `goose.Run` and `goose.RunContext`. Each Go migration file
     must be registered. `goose DRIVER DBSTRING validate` ignores the driver and connection string,
     and no longer fails with "no such command" (#807)

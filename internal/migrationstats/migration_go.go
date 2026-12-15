@@ -62,7 +62,7 @@ func parseGoFile(r io.Reader) (*goMigration, error) {
 	// A migration built with goose.NewGoMigration, which the application passes to the Provider
 	// with goose.WithGoMigrations. The call can be anywhere in the file.
 	if callsNewGoMigration(astFile) {
-		return &goMigration{name: "NewGoMigration", constructed: true}, nil
+		return &goMigration{constructed: true}, nil
 	}
 	if initFunc != nil {
 		// Report the problem with init, as before.
@@ -144,7 +144,7 @@ func gooseImportName(astFile *ast.File) (string, bool) {
 			return "goose", true
 		}
 		if imp.Name.Name == "_" || imp.Name.Name == "." {
-			return "", false
+			continue
 		}
 		return imp.Name.Name, true
 	}
