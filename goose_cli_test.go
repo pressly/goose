@@ -124,6 +124,26 @@ func TestLiteBinary(t *testing.T) {
 			require.NotContains(t, err.Error(), "panic")
 		}
 	})
+	t.Run("validate_skips_go_test_files_in_directory", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		migration := []byte(`package migrations
+import "github.com/pressly/goose/v3"
+func init() { goose.AddMigrationContext(nil, nil) }
+`)
+		for _, name := range []string{"00001_users.go", "00001_users_test.go"} {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, name), migration, 0644))
+		}
+		out, err := cli.run("-v", "-dir="+dir, "validate")
+		require.NoError(t, err)
+		require.Contains(t, out, "00001_users.go")
+		require.NotContains(t, out, "00001_users_test.go")
+
+		testFile := filepath.Join(dir, "00001_users_test.go")
+		out, err = cli.run("-v", "-dir="+testFile, "validate")
+		require.NoError(t, err)
+		require.Contains(t, out, "00001_users_test.go")
+	})
 	t.Run("create_and_fix", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
