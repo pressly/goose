@@ -43,7 +43,7 @@ func TestCollectFileSources(t *testing.T) {
 		// strict enabled - should error
 		_, err = collectFilesystemSources(mapFS, true, nil, nil)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "version 0 is too small: expected a version greater than zero and an underscore, such as 00001_create_users.sql")
+		require.Contains(t, err.Error(), "version 0 is too small: expected a version greater than zero, then an underscore, such as 00001_create_users.sql")
 	})
 	t.Run("collect", func(t *testing.T) {
 		fsys, err := fs.Sub(newSQLOnlyFS(), "migrations")

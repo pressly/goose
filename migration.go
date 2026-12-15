@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -367,20 +368,38 @@ func NumericComponent(filename string) (int64, error) {
 		return 0, errors.New("migration file must have a .sql or .go extension")
 	}
 	// The expected form, with the extension of the file, such as 00001_create_users.sql.
-	expected := "expected a version greater than zero and an underscore, such as 00001_create_users" + ext
+	expected := "expected a version greater than zero, then an underscore, such as 00001_create_users" + ext
 	before, _, ok := strings.Cut(base, "_")
 	if !ok {
-		return 0, fmt.Errorf("no underscore after the version: %s", expected)
+		return 0, fmt.Errorf("file name has no underscore: %s", expected)
+	}
+	if before == "" {
+		return 0, fmt.Errorf("no version before the underscore: %s", expected)
 	}
 	n, err := strconv.ParseInt(before, 10, 64)
 	if err != nil {
-		return 0, fmt.Errorf("version %q is not a valid number: %s", before, expected)
+		msg := fmt.Sprintf("version %q is not a valid number: %s", before, expected)
+		if errors.Is(err, strconv.ErrRange) {
+			msg = fmt.Sprintf("version %s is too large: the maximum is %d", before, int64(math.MaxInt64))
+		}
+		// Keep the strconv error in the chain, for callers that use errors.As or errors.Is.
+		return 0, &versionError{msg: msg, err: err}
 	}
 	if n < 1 {
 		return 0, fmt.Errorf("version %d is too small: %s", n, expected)
 	}
 	return n, nil
 }
+
+// versionError is an error with a message for the user. It wraps the error from strconv, but does
+// not print it.
+type versionError struct {
+	msg string
+	err error
+}
+
+func (e *versionError) Error() string { return e.msg }
+func (e *versionError) Unwrap() error { return e.err }
 
 func truncateDuration(d time.Duration) time.Duration {
 	for _, v := range []time.Duration{
