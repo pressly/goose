@@ -304,7 +304,7 @@ func parseGoFunc(expr ast.Expr) (goFunc, error) {
 		case "Mode":
 			sel, ok := ast.Unparen(kv.Value).(*ast.SelectorExpr)
 			if !ok || (sel.Sel.Name != "TransactionEnabled" && sel.Sel.Name != "TransactionDisabled") {
-				return goFunc{}, errors.New("Mode must be goose.TransactionEnabled or goose.TransactionDisabled")
+				return goFunc{}, errors.New("mode must be goose.TransactionEnabled or goose.TransactionDisabled")
 			}
 			mode = sel.Sel.Name
 		default:

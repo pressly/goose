@@ -510,7 +510,7 @@ func TestParsingNewGoMigrationError(t *testing.T) {
 		{
 			name:    "mode_from_variable",
 			input:   header + "var m = goose.NewGoMigration(1, &goose.GoFunc{RunTx: up, Mode: mode}, nil)\n",
-			wantErr: "Mode must be goose.TransactionEnabled or goose.TransactionDisabled",
+			wantErr: "mode must be goose.TransactionEnabled or goose.TransactionDisabled",
 		},
 		{
 			// An init function that registers a migration is checked first, also if the file
@@ -568,6 +568,11 @@ func TestNewGoMigrationStats(t *testing.T) {
 	mismatchConst := write("00039_mismatch_const.go", header+"const version = 40\n\nvar m = goose.NewGoMigration(version, nil, nil)\n")
 	_, err = GatherStats(NewFileWalker(mismatchConst), false)
 	require.ErrorContains(t, err, "goose.NewGoMigration has version 40, but the filename has version 39")
+
+	// The same for an int64 conversion.
+	mismatchInt64 := write("00042_mismatch_int64.go", header+"var m = goose.NewGoMigration(int64(43), nil, nil)\n")
+	_, err = GatherStats(NewFileWalker(mismatchInt64), false)
+	require.ErrorContains(t, err, "goose.NewGoMigration has version 43, but the filename has version 42")
 
 	// A negative version is never valid.
 	negative := write("00041_negative.go", header+"var m = goose.NewGoMigration(-41, nil, nil)\n")
