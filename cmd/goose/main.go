@@ -407,9 +407,11 @@ func printValidate(filename string, verbose bool) error {
 	if err != nil {
 		return err
 	}
-	if err := gooseutil.CheckDuplicateVersions(stats, func(s *migrationstats.Stats) (int64, string) {
-		return s.Version, s.FileName
-	}); err != nil {
+	versions := gooseutil.NewVersionCheck(len(stats))
+	for _, s := range stats {
+		versions.Add(s.Version, s.FileName)
+	}
+	if err := versions.Err(); err != nil {
 		return err
 	}
 	// TODO(mf): we should introduce a --debug flag, which allows printing

@@ -8,21 +8,43 @@ import (
 	"strings"
 )
 
-// CheckDuplicateVersions returns an error that lists every version used by more than one item, or
-// nil if all versions are unique. The key function returns the version and the source path of an
-// item.
-func CheckDuplicateVersions[T any](items []T, key func(T) (version int64, path string)) error {
-	byVersion := make(map[int64][]string, len(items))
-	for _, item := range items {
-		version, path := key(item)
-		byVersion[version] = append(byVersion[version], path)
+// VersionCheck tracks the source paths of duplicate migration versions.
+type VersionCheck struct {
+	first      map[int64]string
+	duplicates map[int64][]string
+}
+
+// NewVersionCheck prepares a check for the expected number of migrations.
+func NewVersionCheck(size int) *VersionCheck {
+	return &VersionCheck{
+		first:      make(map[int64]string, size),
+		duplicates: make(map[int64][]string),
+	}
+}
+
+// Add records a migration version and its source path.
+func (c *VersionCheck) Add(version int64, path string) {
+	first, ok := c.first[version]
+	if !ok {
+		c.first[version] = path
+		return
+	}
+	paths := c.duplicates[version]
+	if len(paths) == 0 {
+		paths = append(paths, first)
+	}
+	c.duplicates[version] = append(paths, path)
+}
+
+// Err lists all duplicate versions in ascending order.
+func (c *VersionCheck) Err() error {
+	if len(c.duplicates) == 0 {
+		return nil
 	}
 	var errs []error
-	for _, version := range slices.Sorted(maps.Keys(byVersion)) {
-		if paths := byVersion[version]; len(paths) > 1 {
-			errs = append(errs, fmt.Errorf("found duplicate migration version %d: %s",
-				version, strings.Join(paths, ", ")))
-		}
+	for _, version := range slices.Sorted(maps.Keys(c.duplicates)) {
+		errs = append(errs, fmt.Errorf("found duplicate migration version %d: %s",
+			version, strings.Join(c.duplicates[version], ", ")))
 	}
 	return errors.Join(errs...)
 }

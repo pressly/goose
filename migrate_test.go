@@ -229,11 +229,13 @@ func TestCollectMigrations(t *testing.T) {
 		createEmptyFile(t, tmp, "00001_b.sql")
 		createEmptyFile(t, tmp, "00002_c.sql")
 		createEmptyFile(t, tmp, "00002_c.go")
+		createEmptyFile(t, tmp, "00002_d.go")
 		_, err := collectMigrationsFS(os.DirFS(tmp), ".", 0, math.MaxInt64, registeredGoMigrations)
 		require.EqualError(t, err, ""+
 			"found duplicate migration version 1: 00001_a.sql, 00001_b.sql\n"+
-			"found duplicate migration version 2: 00002_c.sql, 00002_c.go",
+			"found duplicate migration version 2: 00002_c.sql, 00002_c.go, 00002_d.go",
 		)
+		require.Equal(t, "00002_c.go", registeredGoMigrations[2].Source)
 	})
 }
 

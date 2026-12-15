@@ -146,12 +146,14 @@ func collectMigrationsFS(
 	if err != nil {
 		return nil, err
 	}
+	versions := gooseutil.NewVersionCheck(len(sqlMigrationFiles) + len(registered))
 	for _, file := range sqlMigrationFiles {
 		v, err := NumericComponent(file)
 		if err != nil {
 			return nil, fmt.Errorf("could not parse SQL migration file %q: %w", file, err)
 		}
 		if versionFilter(v, current, target) {
+			versions.Add(v, file)
 			migrations = append(migrations, &Migration{
 				Version:  v,
 				Next:     -1,
@@ -161,7 +163,7 @@ func collectMigrationsFS(
 		}
 	}
 	// Go migration files.
-	goMigrations, err := collectGoMigrations(fsys, dirpath, registered, current, target)
+	goMigrations, err := collectGoMigrations(fsys, dirpath, registered, current, target, versions)
 	if err != nil {
 		return nil, err
 	}
@@ -170,9 +172,7 @@ func collectMigrationsFS(
 		return nil, ErrNoMigrationFiles
 	}
 	// Return an error for duplicate versions, because Migrations.Less panics on them.
-	if err := gooseutil.CheckDuplicateVersions(migrations, func(m *Migration) (int64, string) {
-		return m.Version, m.Source
-	}); err != nil {
+	if err := versions.Err(); err != nil {
 		return nil, err
 	}
 	return sortAndConnectMigrations(migrations), nil
@@ -309,6 +309,7 @@ func collectGoMigrations(
 	dirpath string,
 	registeredGoMigrations map[int64]*Migration,
 	current, target int64,
+	versions *gooseutil.VersionCheck,
 ) (Migrations, error) {
 	// Sanity check registered migrations have the correct version prefix.
 	for _, m := range registeredGoMigrations {
@@ -350,6 +351,8 @@ func collectGoMigrations(
 	)
 	if len(sources) > 0 {
 		for _, s := range sources {
+			// Record the file path before looking up the registered migration by version.
+			versions.Add(s.version, s.fullpath)
 			migration, ok := registeredGoMigrations[s.version]
 			if ok {
 				migrations = append(migrations, migration)
@@ -379,6 +382,7 @@ func collectGoMigrations(
 				return nil, fmt.Errorf("could not parse go migration file %s: %w", migration.Source, err)
 			}
 			if versionFilter(v, current, target) {
+				versions.Add(v, migration.Source)
 				migrations = append(migrations, migration)
 			}
 		}
