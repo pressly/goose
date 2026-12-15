@@ -92,7 +92,6 @@ Drivers:
     postgres
     mysql
     sqlite3
-    spanner
     mssql
     azuresql
     redshift
@@ -111,7 +110,6 @@ Examples:
 
     goose postgres "user=postgres dbname=postgres sslmode=disable" status
     goose mysql "user:password@/dbname?parseTime=true" status
-    goose spanner "projects/project/instances/instance/databases/database" status
     goose redshift "postgres://user:password@qwerty.us-east-1.redshift.amazonaws.com:5439/db" status
     goose tidb "user:password@/dbname?parseTime=true" status
     goose mssql "sqlserver://user:password@hostname:1433?database=master" status
@@ -531,6 +529,8 @@ for your database's driver before adopting and deploying Goose.
 * [ClickHouse](doc/dialect-clickhouse.md) only fully supports some clickhouse
   deployment modes and requires careful configuration or work-arounds for
   others.
+* Spanner is available through the Go library. Use `goose.DialectSpanner` with a driver you
+  register yourself. The goose CLI does not include a Spanner driver.
 
 ## Credit
 

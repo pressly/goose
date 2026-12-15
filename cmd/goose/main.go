@@ -283,7 +283,6 @@ Drivers:
     postgres
     mysql
     sqlite3
-    spanner
     mssql
     azuresql
     redshift
