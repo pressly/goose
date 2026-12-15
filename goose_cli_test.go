@@ -144,6 +144,36 @@ func init() { goose.AddMigrationContext(nil, nil) }
 		require.NoError(t, err)
 		require.Contains(t, out, "00001_users_test.go")
 	})
+	t.Run("validate_skips_unversioned_go_files_in_directory", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		migration := []byte(`package migrations
+import "github.com/pressly/goose/v3"
+func init() { goose.AddMigrationContext(nil, nil) }
+`)
+		helper := []byte("package migrations\n\nfunc helper() {}\n")
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "00001_users.go"), migration, 0644))
+		unversioned := []string{"helpers.go", "main.go", "db_helpers.go", "0_init.go"}
+		for _, name := range unversioned {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, name), helper, 0644))
+		}
+		out, err := cli.run("-v", "-dir="+dir, "validate")
+		require.NoError(t, err)
+		require.Contains(t, out, "00001_users.go")
+		for _, name := range unversioned {
+			require.NotContains(t, out, name)
+		}
+
+		// A file given by its path is validated.
+		_, err = cli.run("-dir="+filepath.Join(dir, "helpers.go"), "validate")
+		require.ErrorContains(t, err, `failed to get version from file`)
+
+		// SQL files without a version stay an error.
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "seed.sql"), []byte("-- +goose Up\nSELECT 1;\n"), 0644))
+		_, err = cli.run("-dir="+dir, "validate")
+		require.ErrorContains(t, err, `failed to get version from file`)
+		require.ErrorContains(t, err, "seed.sql")
+	})
 	t.Run("create_and_fix", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
