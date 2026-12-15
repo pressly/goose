@@ -137,7 +137,7 @@ func newProvider(
 		// apply it unless versioning is disabled.
 		if m, ok := global[0]; ok {
 			_, err := NumericComponent(m.Source)
-			return nil, fmt.Errorf("could not parse go migration file %s: %w", m.Source, err)
+			return nil, fmt.Errorf("could not parse go migration file %q: %w", m.Source, err)
 		}
 		for version, m := range global {
 			if _, ok := versionToGoMigration[version]; ok {

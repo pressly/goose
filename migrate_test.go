@@ -282,3 +282,34 @@ func clearMap(m map[int64]*Migration) {
 		delete(m, k)
 	}
 }
+
+func TestNumericComponent(t *testing.T) {
+	t.Parallel()
+	const expected = "expected a version greater than zero and an underscore, such as 00001_create_users"
+	tests := []struct {
+		filename string
+		want     int64
+		wantErr  string
+	}{
+		{"00001_create_users.sql", 1, ""},
+		{"migrations/20240101120000_add_index.go", 20240101120000, ""},
+		{"00002_.sql", 2, ""},
+		{"helpers.txt", 0, "migration file must have a .sql or .go extension"},
+		{"0002-users.go", 0, "no underscore after the version: " + expected + ".go"},
+		{"notes_b.sql", 0, `version "notes" is not a valid number: ` + expected + ".sql"},
+		{"99999999999999999999_big.sql", 0, `version "99999999999999999999" is not a valid number: ` + expected + ".sql"},
+		{"0_init.sql", 0, "version 0 is too small: " + expected + ".sql"},
+		{"-5_neg.sql", 0, "version -5 is too small: " + expected + ".sql"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.filename, func(t *testing.T) {
+			got, err := NumericComponent(tc.filename)
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+		})
+	}
+}

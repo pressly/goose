@@ -314,7 +314,7 @@ func collectGoMigrations(
 	// Sanity check registered migrations have the correct version prefix.
 	for _, m := range registeredGoMigrations {
 		if _, err := NumericComponent(m.Source); err != nil {
-			return nil, fmt.Errorf("could not parse go migration file %s: %w", m.Source, err)
+			return nil, fmt.Errorf("could not parse go migration file %q: %w", m.Source, err)
 		}
 	}
 	goFiles, err := fs.Glob(fsys, path.Join(dirpath, "*.go"))
@@ -379,7 +379,7 @@ func collectGoMigrations(
 		for _, migration := range registeredGoMigrations {
 			v, err := NumericComponent(migration.Source)
 			if err != nil {
-				return nil, fmt.Errorf("could not parse go migration file %s: %w", migration.Source, err)
+				return nil, fmt.Errorf("could not parse go migration file %q: %w", migration.Source, err)
 			}
 			if versionFilter(v, current, target) {
 				check.Add(v, migration.Source)

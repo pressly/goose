@@ -222,7 +222,7 @@ func TestGlobalRegisterInvalidFilename(t *testing.T) {
 	fsys := fstest.MapFS{
 		"00001_a.sql": {Data: []byte("-- +goose Up\nSELECT 1;\n")},
 	}
-	const want = `could not parse go migration file migrations/0002-users.go: no filename separator '_' found`
+	const want = `could not parse go migration file "migrations/0002-users.go": no underscore after the version: expected a version greater than zero and an underscore, such as 00001_create_users.go`
 
 	// Provider
 	store, err := database.NewStore(database.DialectSQLite3, DefaultTablename)
@@ -277,7 +277,7 @@ func TestCheckMigration(t *testing.T) {
 	require.Contains(t, err.Error(), `source must have .go extension: "foo"`)
 	err = checkGoMigration(&Migration{construct: true, Registered: true, Type: TypeGo, Version: 1, Source: "foo.go"})
 	require.Error(t, err)
-	require.Contains(t, err.Error(), `no filename separator '_' found`)
+	require.Contains(t, err.Error(), `invalid source: no underscore after the version`)
 	err = checkGoMigration(&Migration{construct: true, Registered: true, Type: TypeGo, Version: 2, Source: "00001_foo.sql"})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), `source must have .go extension: "00001_foo.sql"`)
