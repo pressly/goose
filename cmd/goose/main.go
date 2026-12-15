@@ -383,11 +383,16 @@ func gatherFilenames(filename string) ([]string, error) {
 	var filenames []string
 	if stat.IsDir() {
 		for _, pattern := range []string{"*.sql", "*.go"} {
-			file, err := filepath.Glob(filepath.Join(filename, pattern))
+			files, err := filepath.Glob(filepath.Join(filename, pattern))
 			if err != nil {
 				return nil, err
 			}
-			filenames = append(filenames, file...)
+			for _, file := range files {
+				if strings.HasSuffix(file, "_test.go") {
+					continue
+				}
+				filenames = append(filenames, file)
+			}
 		}
 	} else {
 		filenames = append(filenames, filename)
