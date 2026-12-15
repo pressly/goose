@@ -302,6 +302,7 @@ func TestNumericComponent(t *testing.T) {
 		{"users.sql", 0, "file name has no underscore: " + expected + ".sql"},
 		{"001-create_users.go", 0, `version "001-create" is not a valid number: ` + expected + ".go"},
 		{"99999999999999999999_big.sql", 0, "version 99999999999999999999 is too large: the maximum is 9223372036854775807"},
+		{"-99999999999999999999_neg.sql", 0, "version -99999999999999999999 is too small: " + expected + ".sql"},
 		{"0_init.sql", 0, "version 0 is too small: " + expected + ".sql"},
 		{"-5_neg.sql", 0, "version -5 is too small: " + expected + ".sql"},
 	}
@@ -327,4 +328,6 @@ func TestNumericComponentWrapsStrconvError(t *testing.T) {
 	require.ErrorIs(t, err, strconv.ErrSyntax)
 	_, err = NumericComponent("99999999999999999999_big.sql")
 	require.ErrorIs(t, err, strconv.ErrRange)
+	_, err = NumericComponent("_foo.sql")
+	require.ErrorIs(t, err, strconv.ErrSyntax)
 }

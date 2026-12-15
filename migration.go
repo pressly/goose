@@ -373,14 +373,18 @@ func NumericComponent(filename string) (int64, error) {
 	if !ok {
 		return 0, fmt.Errorf("file name has no underscore: %s", expected)
 	}
-	if before == "" {
-		return 0, fmt.Errorf("no version before the underscore: %s", expected)
-	}
 	n, err := strconv.ParseInt(before, 10, 64)
 	if err != nil {
-		msg := fmt.Sprintf("version %q is not a valid number: %s", before, expected)
-		if errors.Is(err, strconv.ErrRange) {
+		var msg string
+		switch {
+		case before == "":
+			msg = fmt.Sprintf("no version before the underscore: %s", expected)
+		case errors.Is(err, strconv.ErrRange) && strings.HasPrefix(before, "-"):
+			msg = fmt.Sprintf("version %s is too small: %s", before, expected)
+		case errors.Is(err, strconv.ErrRange):
 			msg = fmt.Sprintf("version %s is too large: the maximum is %d", before, int64(math.MaxInt64))
+		default:
+			msg = fmt.Sprintf("version %q is not a valid number: %s", before, expected)
 		}
 		// Keep the strconv error in the chain, for callers that use errors.As or errors.Is.
 		return 0, &versionError{msg: msg, err: err}
