@@ -2,7 +2,6 @@ package versions
 
 import (
 	"math"
-	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -198,9 +197,89 @@ func TestResolveUp(t *testing.T) {
 		})
 	})
 
-	t.Run("sort_ascending", func(t *testing.T) {
-		got := []int64{5, 3, 4, 2, 1}
-		slices.Sort(got)
+	t.Run("unsorted_input", func(t *testing.T) {
+		// Empty database
+		fsys := []int64{5, 3, 4, 2, 1}
+		got, err := ResolveUp(fsys, nil, math.MaxInt64, false)
+		require.NoError(t, err)
 		require.Equal(t, []int64{1, 2, 3, 4, 5}, got)
+		require.Equal(t, []int64{5, 3, 4, 2, 1}, fsys) // input not changed
+
+		// Unsorted database
+		fsys, db := []int64{5, 2, 4, 1, 3}, []int64{3, 1, 2}
+		got, err = ResolveUp(fsys, db, math.MaxInt64, false)
+		require.NoError(t, err)
+		require.Equal(t, []int64{4, 5}, got)
+		require.Equal(t, []int64{5, 2, 4, 1, 3}, fsys) // input not changed
+		require.Equal(t, []int64{3, 1, 2}, db)         // input not changed
+
+		// Numeric order, not lexicographic
+		got, err = ResolveUp([]int64{10, 2, 1}, nil, math.MaxInt64, false)
+		require.NoError(t, err)
+		require.Equal(t, []int64{1, 2, 10}, got)
+
+		// Target
+		got, err = ResolveUp([]int64{5, 3, 4, 2, 1}, nil, 3, false)
+		require.NoError(t, err)
+		require.Equal(t, []int64{1, 2, 3}, got)
+
+		// Missing, allowed
+		fsys, db = []int64{6, 3, 5, 2, 4, 1}, []int64{4, 1}
+		got, err = ResolveUp(fsys, db, math.MaxInt64, true)
+		require.NoError(t, err)
+		require.Equal(t, []int64{2, 3, 5, 6}, got)
+		require.Equal(t, []int64{6, 3, 5, 2, 4, 1}, fsys) // input not changed
+		require.Equal(t, []int64{4, 1}, db)               // input not changed
+
+		// Error: missing, not allowed
+		_, err = ResolveUp(fsys, db, math.MaxInt64, false)
+		require.Error(t, err)
+		require.Equal(t,
+			"detected 2 missing (out-of-order) migrations lower than database version (4): versions 2,3",
+			err.Error(),
+		)
+		require.Equal(t, []int64{6, 3, 5, 2, 4, 1}, fsys) // input not changed
+		require.Equal(t, []int64{4, 1}, db)               // input not changed
+	})
+
+	t.Run("db_version_not_in_fsys", func(t *testing.T) {
+		// Database max version is not on the filesystem
+		_, err := ResolveUp([]int64{1, 2, 3}, []int64{1, 2, 5}, math.MaxInt64, false)
+		require.Error(t, err)
+		require.Equal(t,
+			"detected 1 missing (out-of-order) migration lower than database version (5): version 3",
+			err.Error(),
+		)
+		// Database versions that were removed from the filesystem
+		got, err := ResolveUp([]int64{3, 4}, []int64{1, 2, 3}, math.MaxInt64, false)
+		require.NoError(t, err)
+		require.Equal(t, []int64{4}, got)
+	})
+
+	t.Run("error_target_above_db_max", func(t *testing.T) {
+		_, err := ResolveUp([]int64{1, 2, 3, 4, 5}, []int64{1, 3}, 4, false)
+		require.Error(t, err)
+		require.Equal(t,
+			"detected 1 missing (out-of-order) migration lower than database version (3), with target version (4): version 2",
+			err.Error(),
+		)
+	})
+
+	t.Run("error_numeric_order", func(t *testing.T) {
+		_, err := ResolveUp([]int64{11, 10, 2, 1}, []int64{1, 11}, math.MaxInt64, false)
+		require.Error(t, err)
+		require.Equal(t,
+			"detected 2 missing (out-of-order) migrations lower than database version (11): versions 2,10",
+			err.Error(),
+		)
+	})
+
+	t.Run("version_zero_empty_db", func(t *testing.T) {
+		// Goose rejects versions below 1 before it calls ResolveUp. This documents the current
+		// behavior: an empty database has a max version of 0, so version 0 is neither missing nor
+		// pending.
+		got, err := ResolveUp([]int64{0, 1}, nil, math.MaxInt64, false)
+		require.NoError(t, err)
+		require.Equal(t, []int64{1}, got)
 	})
 }
