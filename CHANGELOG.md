@@ -14,10 +14,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- The `validate` command is now part of the stable API: custom binaries can run it via
-  `goose.Run`/`goose.RunContext` or call the new `goose.Validate` function, and
-  `goose DRIVER DBSTRING validate` no longer fails with "no such command" (the driver and
-  connection string are ignored) (#807)
+- Custom binaries can run the `validate` command with `goose.Run` and `goose.RunContext`. In a
+  custom binary, each Go migration file must be registered. `goose DRIVER DBSTRING validate` no
+  longer fails with "no such command": it ignores the driver and connection string (#807)
 - `goose validate` skips `*_test.go` files when it scans a directory.
 - `goose validate` skips Go files without a valid version prefix, such as `helpers.go`, when it
   scans a directory. The migration commands already skip these files.

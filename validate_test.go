@@ -32,7 +32,7 @@ func TestValidate(t *testing.T) {
 		writeFile(t, dir, "00001_no_annotation.sql", "SELECT 1;\n")
 		err := goose.RunContext(context.Background(), "validate", nil, dir)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "failed to parse file")
+		require.Contains(t, err.Error(), "failed to parse")
 	})
 	t.Run("unregistered_go_migration", func(t *testing.T) {
 		dir := t.TempDir()

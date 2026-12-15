@@ -135,7 +135,7 @@ func run(ctx context.Context, command string, db *sql.DB, dir string, args []str
 			return err
 		}
 	case "validate":
-		if err := Validate(dir); err != nil {
+		if err := validate(dir); err != nil {
 			return err
 		}
 	default:
