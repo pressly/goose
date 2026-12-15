@@ -424,8 +424,12 @@ func gatherFilenames(filename string) ([]string, error) {
 }
 
 // registersByFilename reports whether the Go file registers a migration in init with one of the
-// goose.AddMigration functions. A file that cannot be read, such as an editor lock file, does not.
+// goose.AddMigration functions. A file that is not a regular file, or cannot be read, such as an
+// editor lock file, does not.
 func registersByFilename(filename string) bool {
+	if info, err := os.Stat(filename); err != nil || !info.Mode().IsRegular() {
+		return false
+	}
 	f, err := os.Open(filename)
 	if err != nil {
 		return false

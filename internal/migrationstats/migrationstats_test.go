@@ -460,6 +460,12 @@ func TestParsingNewGoMigrationError(t *testing.T) {
 			wantErr: "registered goose functions have 2 arguments: got 1",
 		},
 		{
+			// Each init function is checked, not only the first one.
+			name:    "second_init_error_and_new_go_migration",
+			input:   header + "func init() { setup() }\n\nfunc init() {\n\tgoose.AddMigrationContext(up, nil)\n\tgoose.AddMigration(up, nil)\n}\n\nvar m = goose.NewGoMigration(1, nil, nil)\n",
+			wantErr: "found duplicate registered functions",
+		},
+		{
 			name:    "init_without_registration_and_no_call",
 			input:   header + "func init() { setup() }\n",
 			wantErr: "goose register function must be one of: AddMigration",
@@ -500,6 +506,8 @@ func TestRegistersByFilename(t *testing.T) {
 		{"new_go_migration", "package m\n\nimport \"github.com/pressly/goose/v3\"\n\nvar m = goose.NewGoMigration(1, nil, nil)\n", false},
 		{"other_package", "package m\n\nimport \"example.com/other\"\n\nfunc init() { other.AddMigration(nil, nil) }\n", false},
 		{"does_not_parse", "package m\n\nfunc init() {", false},
+		{"second_init", "package m\n\nimport \"github.com/pressly/goose/v3\"\n\nfunc init() { setup() }\n\nfunc init() { goose.AddMigrationContext(nil, nil) }\n", true},
+		{"method_named_init", "package m\n\nimport \"github.com/pressly/goose/v3\"\n\ntype registry struct{}\n\nfunc (registry) init() { goose.AddMigrationContext(nil, nil) }\n", false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

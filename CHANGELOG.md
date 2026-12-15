@@ -22,8 +22,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     `goose.WithGoMigrations`. Before, it failed with "no init function". `goose.NewProvider`
     checks the arguments of the call when the application starts.
   - In a directory, it skips `*_test.go` files and Go files without a version prefix, such as
-    `helpers.go`. A file such as `0002-users.go` that registers a migration in `init` is still an
-    error, because goose takes the version from the filename.
+    `helpers.go`. A file such as `0002-users.go` that calls `goose.AddMigrationContext` (or another
+    function that takes the version from the filename) in `init` is still an error.
 - The Provider returns an error for a Go migration registered from a file without a valid version
   prefix, such as `0002-users.go`. Before, it listed the migration as version 0, and `Up` did not
   apply it unless versioning was disabled. The legacy API already returns this error.

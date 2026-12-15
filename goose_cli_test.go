@@ -212,6 +212,11 @@ func init() { goose.AddMigrationContext(nil, nil) }
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "00001_a.sql"), []byte("-- +goose Up\nSELECT 1;\n"), 0644))
 		// An editor lock file is a symbolic link to a file that does not exist.
 		require.NoError(t, os.Symlink(filepath.Join(dir, "missing"), filepath.Join(dir, ".#helpers.go")))
+		// validate does not open a file that is not a regular file. A named pipe without a writer
+		// blocks when it is opened. The test makes one only if the mkfifo command is available.
+		if err := exec.Command("mkfifo", filepath.Join(dir, "pipe.go")).Run(); err != nil {
+			t.Logf("no named pipe: %v", err)
+		}
 		_, err := cli.run("-dir="+dir, "validate")
 		require.NoError(t, err)
 	})

@@ -44,20 +44,20 @@ func parseGoFile(r io.Reader) (*goMigration, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A file can have more than one init function. initFunc is the first one.
 	var initFunc *ast.FuncDecl
 	for _, decl := range astFile.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn == nil || fn.Name == nil {
+		if !ok || !isInitFunc(fn) {
 			continue
 		}
-		if fn.Name.Name == "init" {
+		if initFunc == nil {
 			initFunc = fn
-			break
 		}
-	}
-	// A migration registered in init, with one of the goose.AddMigration functions.
-	if initFunc != nil && initRegisters(initFunc) {
-		return parseInitFunc(initFunc)
+		// A migration registered in init, with one of the goose.AddMigration functions.
+		if initRegisters(fn) {
+			return parseInitFunc(fn)
+		}
 	}
 	// A migration built with goose.NewGoMigration, which the application passes to the Provider
 	// with goose.WithGoMigrations. The call can be anywhere in the file.
@@ -69,6 +69,11 @@ func parseGoFile(r io.Reader) (*goMigration, error) {
 		return parseInitFunc(initFunc)
 	}
 	return nil, errors.New("no goose migration found: expected an init function that calls goose.AddMigrationContext, or a call to goose.NewGoMigration")
+}
+
+// isInitFunc reports whether the declaration is a package init function, not a method named init.
+func isInitFunc(fn *ast.FuncDecl) bool {
+	return fn != nil && fn.Recv == nil && fn.Name != nil && fn.Name.Name == "init"
 }
 
 // initRegisters reports whether init calls one of the goose.AddMigration functions, with any
@@ -112,7 +117,7 @@ func RegistersByFilename(r io.Reader) bool {
 	}
 	for _, decl := range astFile.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Name == nil || fn.Name.Name != "init" || fn.Body == nil {
+		if !ok || !isInitFunc(fn) || fn.Body == nil {
 			continue
 		}
 		for _, statement := range fn.Body.List {
