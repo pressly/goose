@@ -54,7 +54,7 @@ func TestGoMigrationStatsConstructed(t *testing.T) {
 	// The goparser tests compile these files.
 	files, err := filepath.Glob(filepath.Join("..", "goparser", "testdata", "0*.go"))
 	require.NoError(t, err)
-	require.NotEmpty(t, files)
+	require.Len(t, files, 6)
 	stats, err := GatherStats(NewFileWalker(files...), false)
 	require.NoError(t, err)
 	require.Len(t, stats, len(files))

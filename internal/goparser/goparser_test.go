@@ -389,7 +389,7 @@ func TestParsingNewGoMigrationError(t *testing.T) {
 			// calls goose.NewGoMigration.
 			name:    "init_error_and_new_go_migration",
 			input:   header + "func init() {\n\tgoose.AddMigrationContext(up, nil)\n\tgoose.AddMigration(up, nil)\n}\n\nvar m = goose.NewGoMigration(1, nil, nil)\n",
-			wantErr: "found duplicate registered functions",
+			wantErr: "found duplicate registered functions:\nprevious: AddMigrationContext\ncurrent: AddMigration",
 		},
 		{
 			name:    "init_wrong_arg_count_and_new_go_migration",
@@ -425,6 +425,16 @@ func TestParsingNewGoMigrationError(t *testing.T) {
 			wantErr: "no goose migration found",
 		},
 		{
+			name:    "other_package_with_goose_import",
+			input:   header + "var _ = goose.AddMigrationContext\n\nvar m = other.NewGoMigration(1, nil, nil)\n",
+			wantErr: "no goose migration found",
+		},
+		{
+			name:    "init_without_body",
+			input:   header + "func init()\n",
+			wantErr: "no function body",
+		},
+		{
 			name:    "no_migration",
 			input:   header + "func helper() {}\n",
 			wantErr: "no goose migration found: expected an init function that calls goose.AddMigrationContext, or a call to goose.NewGoMigration",
@@ -454,6 +464,8 @@ func TestRegistersByFilename(t *testing.T) {
 		{"named_registration", "package m\n\nimport \"github.com/pressly/goose/v3\"\n\nfunc init() { goose.AddNamedMigrationContext(\"00001_a.go\", nil, nil) }\n", false},
 		{"new_go_migration", "package m\n\nimport \"github.com/pressly/goose/v3\"\n\nvar m = goose.NewGoMigration(1, nil, nil)\n", false},
 		{"other_package", "package m\n\nimport \"example.com/other\"\n\nfunc init() { other.AddMigration(nil, nil) }\n", false},
+		{"other_package_with_goose_import", "package m\n\nimport (\n\t\"example.com/other\"\n\t\"github.com/pressly/goose/v3\"\n)\n\nvar _ = goose.NewGoMigration\n\nfunc init() { other.AddMigration(nil, nil) }\n", false},
+		{"nested_selector", "package m\n\nimport \"github.com/pressly/goose/v3\"\n\nvar _ = goose.NewGoMigration\n\nfunc init() { x.y.AddMigration(nil, nil) }\n", false},
 		{"does_not_parse", "package m\n\nfunc init() {", false},
 		{"second_init", "package m\n\nimport \"github.com/pressly/goose/v3\"\n\nfunc init() { setup() }\n\nfunc init() { goose.AddMigrationContext(nil, nil) }\n", true},
 		{"method_named_init", "package m\n\nimport \"github.com/pressly/goose/v3\"\n\ntype registry struct{}\n\nfunc (registry) init() { goose.AddMigrationContext(nil, nil) }\n", false},
