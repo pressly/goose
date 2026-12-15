@@ -131,6 +131,14 @@ func newProvider(
 		// TODO(mf): let's add a warn-level log here to inform users if len(global) > 0. Would like
 		// to add this once we're on go1.21 and leverage the new slog package.
 	} else {
+		// Registration by filename, such as AddMigrationContext, uses version 0 when the filename
+		// has no valid version prefix, such as 0002-users.go. Report it, like the legacy collector
+		// does. Without this check, the Provider lists the migration as version 0 and Up does not
+		// apply it unless versioning is disabled.
+		if m, ok := global[0]; ok {
+			_, err := NumericComponent(m.Source)
+			return nil, fmt.Errorf("could not parse go migration file %s: %w", m.Source, err)
+		}
 		for version, m := range global {
 			if _, ok := versionToGoMigration[version]; ok {
 				return nil, fmt.Errorf("global go migration conflicts with provider-registered go migration with version %d", version)
