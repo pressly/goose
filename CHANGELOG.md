@@ -14,6 +14,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Custom binaries can run the `validate` command with `goose.Run` and `goose.RunContext`. In a
+  custom binary, each Go migration file must be registered. `goose DRIVER DBSTRING validate` no
+  longer fails with "no such command": it ignores the driver and connection string (#807)
 - `goose validate` skips `*_test.go` files when it scans a directory.
 - `goose validate` skips Go files without a valid version prefix, such as `helpers.go`, when it
   scans a directory. The migration commands already skip these files.
