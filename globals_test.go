@@ -3,8 +3,11 @@ package goose
 import (
 	"context"
 	"database/sql"
+	"math"
 	"testing"
+	"testing/fstest"
 
+	"github.com/pressly/goose/v3/database"
 	"github.com/stretchr/testify/require"
 )
 
@@ -209,6 +212,37 @@ func TestGlobalRegister(t *testing.T) {
 	err = SetGlobalMigrations(&Migration{Registered: true, Version: 2, Type: TypeGo})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "must use NewGoMigration to construct migrations")
+}
+
+func TestGlobalRegisterInvalidFilename(t *testing.T) {
+	t.Cleanup(ResetGlobalMigrations)
+
+	// The filename has no valid version prefix, so register uses version 0.
+	AddNamedMigrationContext("migrations/0002-users.go", nil, nil)
+	fsys := fstest.MapFS{
+		"00001_a.sql": {Data: []byte("-- +goose Up\nSELECT 1;\n")},
+	}
+	const want = `could not parse go migration file migrations/0002-users.go: no filename separator '_' found`
+
+	// Provider
+	store, err := database.NewStore(database.DialectSQLite3, DefaultTablename)
+	require.NoError(t, err)
+	_, err = newProvider(nil, store, fsys, config{}, registeredGoMigrations)
+	require.EqualError(t, err, want)
+	// The Provider ignores the global registry when it is disabled.
+	_, err = newProvider(nil, store, fsys, config{disableGlobalRegistry: true}, registeredGoMigrations)
+	require.NoError(t, err)
+
+	// Legacy, same error
+	_, err = collectMigrationsFS(fsys, ".", 0, math.MaxInt64, registeredGoMigrations)
+	require.EqualError(t, err, want)
+
+	// A migration from SetGlobalMigrations has no source, and the Provider accepts it.
+	ResetGlobalMigrations()
+	require.NoError(t, SetGlobalMigrations(NewGoMigration(2, nil, nil)))
+	p, err := newProvider(nil, store, fsys, config{}, registeredGoMigrations)
+	require.NoError(t, err)
+	require.Len(t, p.ListSources(), 2)
 }
 
 func TestCheckMigration(t *testing.T) {
