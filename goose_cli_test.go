@@ -202,7 +202,7 @@ func init() { goose.AddMigrationContext(nil, nil) }
 		// version, such as helpers.go.
 		out, err := cli.run("-v", "-dir=internal/migrationstats/testdata", "validate")
 		require.NoError(t, err)
-		require.Regexp(t, `go\s+✘\s+1\s+1\s+00003_run_db.go`, out)
+		require.Regexp(t, `go\s+-\s+-\s+-\s+00001_package_var.go`, out)
 		require.NotContains(t, out, "helpers.go")
 	})
 

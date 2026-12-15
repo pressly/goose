@@ -20,8 +20,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     must be registered. `goose DRIVER DBSTRING validate` ignores the driver and connection string,
     and no longer fails with "no such command" (#807)
   - It accepts Go migration files that call `goose.NewGoMigration`, for the Provider with
-    `goose.WithGoMigrations`. Before, it failed with "no init function". If the version in the
-    call is a number or a constant in the file, it must match the filename.
+    `goose.WithGoMigrations`. Before, it failed with "no init function". `goose.NewProvider`
+    checks the arguments of the call when the application starts.
   - In a directory, it skips `*_test.go` files and Go files without a version prefix, such as
     `helpers.go`. A file such as `0002-users.go` that registers a migration in `init` is still an
     error, because goose takes the version from the filename.

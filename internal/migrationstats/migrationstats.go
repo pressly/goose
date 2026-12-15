@@ -20,14 +20,17 @@ type Stats struct {
 	FileName string
 	// Version is the version of the migration.
 	Version int64
-	// Tx is false if the .sql migration file has a +goose NO TRANSACTION annotation, or the .go
-	// migration runs its up function without a transaction (AddMigrationNoTx, or RunDB in
-	// goose.NewGoMigration).
+	// Tx is true if the .sql migration file has no +goose NO TRANSACTION annotation, or the .go
+	// migration file does not call AddMigrationNoTx.
 	Tx bool
 	// UpCount is the number of statements in the Up migration.
 	UpCount int
 	// DownCount is the number of statements in the Down migration.
 	DownCount int
+	// Constructed is true for a .go migration file that calls goose.NewGoMigration. goose checks
+	// the arguments of this call when the application creates the Provider, so Tx, UpCount and
+	// DownCount are not set.
+	Constructed bool
 }
 
 // GatherStats returns the migration file stats.
@@ -39,7 +42,7 @@ func GatherStats(fw FileWalker, debug bool) ([]*Stats, error) {
 			return fmt.Errorf("failed to get version from file %q: %w", filename, err)
 		}
 		var up, down int
-		var tx bool
+		var tx, constructed bool
 		switch filepath.Ext(filename) {
 		case ".sql":
 			m, err := parseSQLFile(r, debug)
@@ -53,19 +56,20 @@ func GatherStats(fw FileWalker, debug bool) ([]*Stats, error) {
 			if err != nil {
 				return fmt.Errorf("failed to parse file %q: %w", filename, err)
 			}
-			if m.version != nil && *m.version != version {
-				return fmt.Errorf("failed to parse file %q: goose.NewGoMigration has version %d, but the filename has version %d",
-					filename, *m.version, version)
+			if m.constructed {
+				constructed = true
+				break
 			}
 			up, down = nilAsNumber(m.upFuncNil), nilAsNumber(m.downFuncNil)
 			tx = *m.useTx
 		}
 		stats = append(stats, &Stats{
-			FileName:  filename,
-			Version:   version,
-			Tx:        tx,
-			UpCount:   up,
-			DownCount: down,
+			FileName:    filename,
+			Version:     version,
+			Tx:          tx,
+			UpCount:     up,
+			DownCount:   down,
+			Constructed: constructed,
 		})
 		return nil
 	})

@@ -463,15 +463,19 @@ func printValidate(filename string, verbose bool) error {
 	fmt.Fprintf(w, fmtPattern, "Type", "Txn", "Up", "Down", "Name")
 	fmt.Fprintf(w, fmtPattern, "────", "───", "──", "────", "────")
 	for _, m := range stats {
-		txnStr := "✔"
+		var txnStr, upStr, downStr any = "✔", m.UpCount, m.DownCount
 		if !m.Tx {
 			txnStr = "✘"
+		}
+		if m.Constructed {
+			// goose.NewProvider checks a goose.NewGoMigration migration, not validate.
+			txnStr, upStr, downStr = "-", "-", "-"
 		}
 		fmt.Fprintf(w, fmtPattern,
 			strings.TrimPrefix(filepath.Ext(m.FileName), "."),
 			txnStr,
-			m.UpCount,
-			m.DownCount,
+			upStr,
+			downStr,
 			filepath.Base(m.FileName),
 		)
 	}

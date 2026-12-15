@@ -8,6 +8,8 @@ import (
 func upTx(context.Context, *sql.Tx) error   { return nil }
 func downTx(context.Context, *sql.Tx) error { return nil }
 func upDB(context.Context, *sql.DB) error   { return nil }
-func downDB(context.Context, *sql.DB) error { return nil }
 
 func setup() {}
+
+// postgres is a setting of the application.
+var postgres = true

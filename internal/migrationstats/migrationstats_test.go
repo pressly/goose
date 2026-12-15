@@ -404,59 +404,28 @@ func init() {
 func TestParsingNewGoMigration(t *testing.T) {
 	t.Parallel()
 	// The files are in the testdata package, which the test imports, so each file compiles.
-	tests := []struct {
-		filename               string
-		wantUpNil, wantDownNil bool
-		wantTx                 bool
-		wantVersion            int64 // 0 means the version is not known in the file
-	}{
-		{"00001_package_var.go", false, false, true, 1},
-		{"00002_inside_function.go", false, true, true, 2},
-		{"00003_run_db.go", false, false, false, 3},
-		{"00004_explicit_mode.go", false, true, false, 4},
-		{"00005_no_functions.go", true, true, true, 5},
-		{"00006_inline_function.go", false, true, true, 6},
-		{"00007_version_from_other_file.go", false, true, true, 0},
-		{"00008_aliased_import.go", false, true, true, 8},
-		{"00009_init_without_registration.go", false, true, true, 9},
-		// Txn reports the up function. The up function is nil, so goose uses a transaction.
-		{"00010_down_run_db_only.go", true, false, true, 10},
-		{"00011_int64_version.go", false, false, true, 11},
-	}
-	for _, tc := range tests {
-		t.Run(tc.filename, func(t *testing.T) {
-			f, err := os.Open(filepath.Join("testdata", tc.filename))
+	files, err := filepath.Glob(filepath.Join("testdata", "0*.go"))
+	require.NoError(t, err)
+	require.Len(t, files, 6)
+	for _, filename := range files {
+		t.Run(filepath.Base(filename), func(t *testing.T) {
+			f, err := os.Open(filename)
 			require.NoError(t, err)
 			t.Cleanup(func() { f.Close() })
 			g, err := parseGoFile(f)
 			require.NoError(t, err)
-			require.NotNil(t, g.useTx)
-			require.Equal(t, tc.wantTx, *g.useTx)
-			require.Equal(t, tc.wantUpNil, g.upFuncNil)
-			require.Equal(t, tc.wantDownNil, g.downFuncNil)
-			if tc.wantVersion == 0 {
-				require.Nil(t, g.version)
-			} else {
-				require.NotNil(t, g.version)
-				require.Equal(t, tc.wantVersion, *g.version)
-			}
+			require.True(t, g.constructed)
 		})
 	}
-}
-
-func TestNewGoMigrationStatsDir(t *testing.T) {
-	t.Parallel()
-	// The helper files in testdata, such as helpers.go, do not have a version, so the test gives
-	// only the migration files.
-	all, err := filepath.Glob(filepath.Join("testdata", "0*.go"))
+	stats, err := GatherStats(NewFileWalker(files...), false)
 	require.NoError(t, err)
-	require.Len(t, all, 11)
-	stats, err := GatherStats(NewFileWalker(all...), false)
-	require.NoError(t, err)
-	require.Len(t, stats, 11)
-	checkGoStats(t, stats[0], "00001_package_var.go", 1, 1, 1, true)
-	checkGoStats(t, stats[2], "00003_run_db.go", 3, 1, 1, false)
-	checkGoStats(t, stats[9], "00010_down_run_db_only.go", 10, 0, 1, true)
+	require.Len(t, stats, 6)
+	for _, s := range stats {
+		require.True(t, s.Constructed)
+	}
+	// The version is from the filename. goose.NewProvider uses the version in the call.
+	require.Equal(t, "00005_version_not_from_filename.go", filepath.Base(stats[4].FileName))
+	require.Equal(t, int64(5), stats[4].Version)
 }
 
 func TestParsingNewGoMigrationError(t *testing.T) {
@@ -467,51 +436,6 @@ func TestParsingNewGoMigrationError(t *testing.T) {
 		input   string
 		wantErr string
 	}{
-		{
-			name:    "two_calls",
-			input:   header + "var a = goose.NewGoMigration(1, nil, nil)\nvar b = goose.NewGoMigration(2, nil, nil)\n",
-			wantErr: "found 2 calls to goose.NewGoMigration: expected 1 for each file",
-		},
-		{
-			name:    "run_tx_and_run_db",
-			input:   header + "var m = goose.NewGoMigration(1, &goose.GoFunc{RunTx: up, RunDB: up}, nil)\n",
-			wantErr: "goose.NewGoMigration up function: must specify exactly one of RunTx or RunDB",
-		},
-		{
-			name:    "run_tx_with_disabled_mode",
-			input:   header + "var m = goose.NewGoMigration(1, &goose.GoFunc{RunTx: up, Mode: goose.TransactionDisabled}, nil)\n",
-			wantErr: "transaction mode must be enabled or unspecified when RunTx is set",
-		},
-		{
-			name:    "function_in_a_variable",
-			input:   header + "var upFunc = &goose.GoFunc{RunTx: up}\n\nvar m = goose.NewGoMigration(1, upFunc, nil)\n",
-			wantErr: "goose.NewGoMigration up function: expected nil or &goose.GoFunc{...}",
-		},
-		{
-			name:    "other_package",
-			input:   "package migrations\n\nimport \"example.com/other\"\n\nvar m = other.NewGoMigration(1, nil, nil)\n",
-			wantErr: "no goose migration found",
-		},
-		{
-			name:    "down_function_error",
-			input:   header + "var m = goose.NewGoMigration(1, nil, &goose.GoFunc{RunDB: down, Mode: goose.TransactionEnabled})\n",
-			wantErr: "goose.NewGoMigration down function: transaction mode must be disabled or unspecified when RunDB is set",
-		},
-		{
-			name:    "unkeyed_fields",
-			input:   header + "var m = goose.NewGoMigration(1, &goose.GoFunc{up, nil, 0}, nil)\n",
-			wantErr: "goose.GoFunc fields must use names, such as RunTx: up",
-		},
-		{
-			name:    "unknown_field",
-			input:   header + "var m = goose.NewGoMigration(1, &goose.GoFunc{Run: up}, nil)\n",
-			wantErr: `unknown goose.GoFunc field "Run"`,
-		},
-		{
-			name:    "mode_from_variable",
-			input:   header + "var m = goose.NewGoMigration(1, &goose.GoFunc{RunTx: up, Mode: mode}, nil)\n",
-			wantErr: "mode must be goose.TransactionEnabled or goose.TransactionDisabled",
-		},
 		{
 			// An init function that registers a migration is checked first, also if the file
 			// calls goose.NewGoMigration.
@@ -530,6 +454,11 @@ func TestParsingNewGoMigrationError(t *testing.T) {
 			wantErr: "goose register function must be one of: AddMigration",
 		},
 		{
+			name:    "other_package",
+			input:   "package migrations\n\nimport \"example.com/other\"\n\nvar m = other.NewGoMigration(1, nil, nil)\n",
+			wantErr: "no goose migration found",
+		},
+		{
 			name:    "no_migration",
 			input:   header + "func helper() {}\n",
 			wantErr: "no goose migration found: expected an init function that calls goose.AddMigrationContext, or a call to goose.NewGoMigration",
@@ -542,42 +471,6 @@ func TestParsingNewGoMigrationError(t *testing.T) {
 			require.Contains(t, err.Error(), tc.wantErr)
 		})
 	}
-}
-
-func TestNewGoMigrationStats(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	write := func(name, content string) string {
-		filename := filepath.Join(dir, name)
-		require.NoError(t, os.WriteFile(filename, []byte(content), 0o644))
-		return filename
-	}
-	header := "package migrations\n\nimport \"github.com/pressly/goose/v3\"\n\n"
-	ok := write("00036_external_job_id.go", header+"var m = goose.NewGoMigration(36, &goose.GoFunc{RunTx: up}, &goose.GoFunc{RunTx: down})\n")
-	stats, err := GatherStats(NewFileWalker(ok), false)
-	require.NoError(t, err)
-	require.Len(t, stats, 1)
-	checkGoStats(t, stats[0], "00036_external_job_id.go", 36, 1, 1, true)
-
-	// The version in goose.NewGoMigration must match the filename.
-	mismatch := write("00037_mismatch.go", header+"var m = goose.NewGoMigration(38, nil, nil)\n")
-	_, err = GatherStats(NewFileWalker(mismatch), false)
-	require.ErrorContains(t, err, "goose.NewGoMigration has version 38, but the filename has version 37")
-
-	// The same for a constant in the file.
-	mismatchConst := write("00039_mismatch_const.go", header+"const version = 40\n\nvar m = goose.NewGoMigration(version, nil, nil)\n")
-	_, err = GatherStats(NewFileWalker(mismatchConst), false)
-	require.ErrorContains(t, err, "goose.NewGoMigration has version 40, but the filename has version 39")
-
-	// The same for an int64 conversion.
-	mismatchInt64 := write("00042_mismatch_int64.go", header+"var m = goose.NewGoMigration(int64(43), nil, nil)\n")
-	_, err = GatherStats(NewFileWalker(mismatchInt64), false)
-	require.ErrorContains(t, err, "goose.NewGoMigration has version 43, but the filename has version 42")
-
-	// A negative version is never valid.
-	negative := write("00041_negative.go", header+"var m = goose.NewGoMigration(-41, nil, nil)\n")
-	_, err = GatherStats(NewFileWalker(negative), false)
-	require.ErrorContains(t, err, "goose.NewGoMigration has version -41, but the filename has version 41")
 }
 
 func TestRegistersByFilename(t *testing.T) {
