@@ -7,6 +7,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io"
+	"strconv"
 	"strings"
 )
 
@@ -17,10 +18,16 @@ const (
 	registerGoFuncNameNoTxContext = "AddMigrationNoTxContext"
 )
 
+// gooseImportPath is the import path of the goose package.
+const gooseImportPath = "github.com/pressly/goose/v3"
+
 type goMigration struct {
 	name                   string
 	useTx                  *bool
 	upFuncNil, downFuncNil bool
+	// version is the version argument of goose.NewGoMigration, if it is an integer literal or a
+	// constant in the same file with an integer literal value. It is nil in all other cases.
+	version *int64
 }
 
 func parseGoFile(r io.Reader) (*goMigration, error) {
@@ -36,16 +43,248 @@ func parseGoFile(r io.Reader) (*goMigration, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A migration registered in init, with one of the goose.AddMigration functions.
+	var initErr error
 	for _, decl := range astFile.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
 		if !ok || fn == nil || fn.Name == nil {
 			continue
 		}
 		if fn.Name.Name == "init" {
-			return parseInitFunc(fn)
+			gf, err := parseInitFunc(fn)
+			if err == nil {
+				return gf, nil
+			}
+			initErr = err
+			break
 		}
 	}
-	return nil, errors.New("no init function")
+	// A migration built with goose.NewGoMigration, which the application passes to the Provider
+	// with goose.WithGoMigrations. The call can be anywhere in the file.
+	calls := findNewGoMigrationCalls(astFile)
+	switch {
+	case len(calls) == 1:
+		return parseNewGoMigration(calls[0], fileConstants(astFile))
+	case len(calls) > 1:
+		return nil, fmt.Errorf("found %d calls to goose.NewGoMigration: expected 1 for each file", len(calls))
+	case initErr != nil:
+		return nil, initErr
+	}
+	return nil, errors.New("no goose migration found: expected an init function that calls goose.AddMigrationContext, or a call to goose.NewGoMigration")
+}
+
+// RegistersByFilename reports whether the Go source registers a migration in init with one of the
+// goose.AddMigration functions. These functions take the version from the name of the file. It
+// returns false if the source does not parse.
+func RegistersByFilename(r io.Reader) bool {
+	astFile, err := parser.ParseFile(token.NewFileSet(), "", r, parser.SkipObjectResolution)
+	if err != nil {
+		return false
+	}
+	name, ok := gooseImportName(astFile)
+	if !ok {
+		return false
+	}
+	for _, decl := range astFile.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Name == nil || fn.Name.Name != "init" || fn.Body == nil {
+			continue
+		}
+		for _, statement := range fn.Body.List {
+			expr, ok := statement.(*ast.ExprStmt)
+			if !ok {
+				continue
+			}
+			call, ok := expr.X.(*ast.CallExpr)
+			if !ok {
+				continue
+			}
+			switch gooseFuncName(call, name) {
+			case registerGoFuncName, registerGoFuncNameNoTx, registerGoFuncNameContext, registerGoFuncNameNoTxContext:
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// gooseImportName returns the name that the file uses for the goose package, and false if the
+// file does not import goose.
+func gooseImportName(astFile *ast.File) (string, bool) {
+	for _, imp := range astFile.Imports {
+		if path, err := strconv.Unquote(imp.Path.Value); err != nil || path != gooseImportPath {
+			continue
+		}
+		if imp.Name == nil {
+			return "goose", true
+		}
+		if imp.Name.Name == "_" || imp.Name.Name == "." {
+			return "", false
+		}
+		return imp.Name.Name, true
+	}
+	return "", false
+}
+
+// gooseFuncName returns the function name of a call such as goose.NewGoMigration(...), where
+// "goose" is the given import name. It returns "" for any other call.
+func gooseFuncName(call *ast.CallExpr, importName string) string {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return ""
+	}
+	pkg, ok := sel.X.(*ast.Ident)
+	if !ok || pkg.Name != importName {
+		return ""
+	}
+	return sel.Sel.Name
+}
+
+// findNewGoMigrationCalls returns all calls to goose.NewGoMigration in the file.
+func findNewGoMigrationCalls(astFile *ast.File) []*ast.CallExpr {
+	name, ok := gooseImportName(astFile)
+	if !ok {
+		return nil
+	}
+	var calls []*ast.CallExpr
+	ast.Inspect(astFile, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok && gooseFuncName(call, name) == "NewGoMigration" {
+			calls = append(calls, call)
+		}
+		return true
+	})
+	return calls
+}
+
+// fileConstants returns the package-level constants of the file that have an integer literal
+// value, such as: const version = 26.
+func fileConstants(astFile *ast.File) map[string]int64 {
+	consts := make(map[string]int64)
+	for _, decl := range astFile.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			vs, ok := spec.(*ast.ValueSpec)
+			if !ok || len(vs.Names) != len(vs.Values) {
+				continue
+			}
+			for i, ident := range vs.Names {
+				if v, ok := intLiteral(vs.Values[i]); ok {
+					consts[ident.Name] = v
+				}
+			}
+		}
+	}
+	return consts
+}
+
+func intLiteral(expr ast.Expr) (int64, bool) {
+	lit, ok := ast.Unparen(expr).(*ast.BasicLit)
+	if !ok || lit.Kind != token.INT {
+		return 0, false
+	}
+	v, err := strconv.ParseInt(lit.Value, 0, 64)
+	return v, err == nil
+}
+
+// parseNewGoMigration reads a call goose.NewGoMigration(version, up, down). It uses the same
+// rules as goose.NewGoMigration and the checks that goose runs when it registers the migration.
+func parseNewGoMigration(call *ast.CallExpr, consts map[string]int64) (*goMigration, error) {
+	if len(call.Args) != 3 {
+		return nil, fmt.Errorf("goose.NewGoMigration has 3 arguments: got %d", len(call.Args))
+	}
+	gf := &goMigration{name: "NewGoMigration"}
+	switch arg := ast.Unparen(call.Args[0]).(type) {
+	case *ast.BasicLit:
+		if v, ok := intLiteral(arg); ok {
+			gf.version = &v
+		}
+	case *ast.Ident:
+		if v, ok := consts[arg.Name]; ok {
+			gf.version = &v
+		}
+	}
+	up, err := parseGoFunc(call.Args[1])
+	if err != nil {
+		return nil, fmt.Errorf("goose.NewGoMigration up function: %w", err)
+	}
+	down, err := parseGoFunc(call.Args[2])
+	if err != nil {
+		return nil, fmt.Errorf("goose.NewGoMigration down function: %w", err)
+	}
+	gf.upFuncNil, gf.downFuncNil = !up.hasFunc, !down.hasFunc
+	// Like a SQL migration, report the transaction mode of the up migration.
+	gf.useTx = &up.useTx
+	return gf, nil
+}
+
+type goFunc struct {
+	hasFunc bool
+	useTx   bool
+}
+
+// parseGoFunc reads an up or down argument of goose.NewGoMigration: nil, or &goose.GoFunc{...}
+// with the fields RunTx, RunDB and Mode.
+func parseGoFunc(expr ast.Expr) (goFunc, error) {
+	expr = ast.Unparen(expr)
+	if isNilIdent(expr) {
+		// goose.NewGoMigration uses a transaction when the function is nil.
+		return goFunc{useTx: true}, nil
+	}
+	unary, ok := expr.(*ast.UnaryExpr)
+	if !ok || unary.Op != token.AND {
+		return goFunc{}, errors.New("expected nil or &goose.GoFunc{...}")
+	}
+	lit, ok := unary.X.(*ast.CompositeLit)
+	if !ok {
+		return goFunc{}, errors.New("expected nil or &goose.GoFunc{...}")
+	}
+	var runTx, runDB bool
+	var mode string
+	for _, elt := range lit.Elts {
+		kv, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			return goFunc{}, errors.New("goose.GoFunc fields must use names, such as RunTx: up")
+		}
+		key, ok := kv.Key.(*ast.Ident)
+		if !ok {
+			return goFunc{}, errors.New("goose.GoFunc fields must use names, such as RunTx: up")
+		}
+		switch key.Name {
+		case "RunTx":
+			runTx = !isNilIdent(kv.Value)
+		case "RunDB":
+			runDB = !isNilIdent(kv.Value)
+		case "Mode":
+			sel, ok := ast.Unparen(kv.Value).(*ast.SelectorExpr)
+			if !ok || (sel.Sel.Name != "TransactionEnabled" && sel.Sel.Name != "TransactionDisabled") {
+				return goFunc{}, errors.New("Mode must be goose.TransactionEnabled or goose.TransactionDisabled")
+			}
+			mode = sel.Sel.Name
+		default:
+			return goFunc{}, fmt.Errorf("unknown goose.GoFunc field %q", key.Name)
+		}
+	}
+	if runTx && runDB {
+		return goFunc{}, errors.New("must specify exactly one of RunTx or RunDB")
+	}
+	if mode == "" {
+		// The same default as goose.NewGoMigration: RunDB runs without a transaction, all other
+		// cases use a transaction.
+		mode = "TransactionEnabled"
+		if runDB {
+			mode = "TransactionDisabled"
+		}
+	}
+	if runDB && mode != "TransactionDisabled" {
+		return goFunc{}, errors.New("transaction mode must be disabled or unspecified when RunDB is set")
+	}
+	if runTx && mode != "TransactionEnabled" {
+		return goFunc{}, errors.New("transaction mode must be enabled or unspecified when RunTx is set")
+	}
+	return goFunc{hasFunc: runTx || runDB, useTx: mode == "TransactionEnabled"}, nil
 }
 
 func parseInitFunc(fd *ast.FuncDecl) (*goMigration, error) {

@@ -20,8 +20,9 @@ type Stats struct {
 	FileName string
 	// Version is the version of the migration.
 	Version int64
-	// Tx is true if the .sql migration file has a +goose NO TRANSACTION annotation
-	// or the .go migration file calls AddMigrationNoTx.
+	// Tx is false if the .sql migration file has a +goose NO TRANSACTION annotation, or the .go
+	// migration runs its up function without a transaction (AddMigrationNoTx, or RunDB in
+	// goose.NewGoMigration).
 	Tx bool
 	// UpCount is the number of statements in the Up migration.
 	UpCount int
@@ -51,6 +52,10 @@ func GatherStats(fw FileWalker, debug bool) ([]*Stats, error) {
 			m, err := parseGoFile(r)
 			if err != nil {
 				return fmt.Errorf("failed to parse file %q: %w", filename, err)
+			}
+			if m.version != nil && *m.version != version {
+				return fmt.Errorf("failed to parse file %q: goose.NewGoMigration has version %d, but the filename has version %d",
+					filename, *m.version, version)
 			}
 			up, down = nilAsNumber(m.upFuncNil), nilAsNumber(m.downFuncNil)
 			tx = *m.useTx

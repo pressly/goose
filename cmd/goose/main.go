@@ -405,6 +405,15 @@ func gatherFilenames(filename string) ([]string, error) {
 				// migration collectors do. SQL files without a valid version stay an error.
 				if filepath.Ext(file) == ".go" {
 					if _, err := goose.NumericComponent(file); err != nil {
+						// A file that registers a migration in init is not a helper: goose takes the
+						// version of that migration from the filename.
+						registers, openErr := registersByFilename(file)
+						if openErr != nil {
+							return nil, openErr
+						}
+						if registers {
+							return nil, fmt.Errorf("failed to get version from file %q: %w: the file registers a Go migration, so its name must start with a version and an underscore, such as 00002_users.go", file, err)
+						}
 						continue
 					}
 				}
@@ -416,6 +425,17 @@ func gatherFilenames(filename string) ([]string, error) {
 	}
 	sort.Strings(filenames)
 	return filenames, nil
+}
+
+// registersByFilename reports whether the Go file registers a migration in init with one of the
+// goose.AddMigration functions.
+func registersByFilename(filename string) (bool, error) {
+	f, err := os.Open(filename)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	return migrationstats.RegistersByFilename(f), nil
 }
 
 func printValidate(filename string, verbose bool) error {

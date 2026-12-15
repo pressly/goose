@@ -183,11 +183,30 @@ func init() { goose.AddMigrationContext(nil, nil) }
 		_, err = cli.run("-dir="+filepath.Join(dir, "helpers.go"), "validate")
 		require.ErrorContains(t, err, `failed to get version from file`)
 
+		// A file without a valid version that registers a migration is an error, because goose takes
+		// the version of the migration from the filename.
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "0002-users.go"), migration, 0644))
+		_, err = cli.run("-dir="+dir, "validate")
+		require.ErrorContains(t, err, `0002-users.go": no filename separator '_' found: the file registers a Go migration, so its name must start with a version and an underscore, such as 00002_users.go`)
+		require.NoError(t, os.Remove(filepath.Join(dir, "0002-users.go")))
+
 		// SQL files without a version stay an error.
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "seed.sql"), []byte("-- +goose Up\nSELECT 1;\n"), 0644))
 		_, err = cli.run("-dir="+dir, "validate")
 		require.ErrorContains(t, err, `failed to get version from file`)
 		require.ErrorContains(t, err, "seed.sql")
+	})
+	t.Run("validate_new_go_migration", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		migration := []byte(`package migrations
+import "github.com/pressly/goose/v3"
+var Migration2 = goose.NewGoMigration(2, &goose.GoFunc{RunDB: up}, nil)
+`)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "00002_users.go"), migration, 0644))
+		out, err := cli.run("-v", "-dir="+dir, "validate")
+		require.NoError(t, err)
+		require.Regexp(t, `go\s+✘\s+1\s+0\s+00002_users.go`, out)
 	})
 	t.Run("create_and_fix", func(t *testing.T) {
 		t.Parallel()
