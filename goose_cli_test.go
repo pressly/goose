@@ -119,6 +119,76 @@ func TestLiteBinary(t *testing.T) {
 		require.NoError(t, err)
 		require.Contains(t, out, "00001_users_table.sql")
 	})
+	t.Run("gh_issue_1203", func(t *testing.T) {
+		// https://github.com/pressly/goose/issues/1203
+		t.Parallel()
+		dir := t.TempDir()
+		for _, name := range []string{"00001_a.sql", "00001_b.sql", "00002_c.sql", "00002_d.sql"} {
+			err := os.WriteFile(filepath.Join(dir, name), []byte("-- +goose Up\nSELECT 1;\n"), 0644)
+			require.NoError(t, err)
+		}
+		_, err := cli.run("-dir="+dir, "validate")
+		require.ErrorContains(t, err, "exit status 1")
+		require.ErrorContains(t, err, "goose validate: found duplicate migration version 1")
+		require.ErrorContains(t, err, "found duplicate migration version 2")
+		for _, cmd := range []string{"status", "up"} {
+			_, err := cli.run("-dir="+dir, "sqlite3", filepath.Join(dir, "sql.db"), cmd)
+			require.ErrorContains(t, err, "exit status 1")
+			require.ErrorContains(t, err, "found duplicate migration version 1")
+			require.ErrorContains(t, err, "found duplicate migration version 2")
+			require.NotContains(t, err.Error(), "panic")
+		}
+	})
+	t.Run("validate_skips_go_test_files_in_directory", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		migration := []byte(`package migrations
+import "github.com/pressly/goose/v3"
+func init() { goose.AddMigrationContext(nil, nil) }
+`)
+		for _, name := range []string{"00001_users.go", "00001_users_test.go"} {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, name), migration, 0644))
+		}
+		out, err := cli.run("-v", "-dir="+dir, "validate")
+		require.NoError(t, err)
+		require.Contains(t, out, "00001_users.go")
+		require.NotContains(t, out, "00001_users_test.go")
+
+		testFile := filepath.Join(dir, "00001_users_test.go")
+		out, err = cli.run("-v", "-dir="+testFile, "validate")
+		require.NoError(t, err)
+		require.Contains(t, out, "00001_users_test.go")
+	})
+	t.Run("validate_skips_unversioned_go_files_in_directory", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		migration := []byte(`package migrations
+import "github.com/pressly/goose/v3"
+func init() { goose.AddMigrationContext(nil, nil) }
+`)
+		helper := []byte("package migrations\n\nfunc helper() {}\n")
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "00001_users.go"), migration, 0644))
+		unversioned := []string{"helpers.go", "main.go", "db_helpers.go", "0_init.go"}
+		for _, name := range unversioned {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, name), helper, 0644))
+		}
+		out, err := cli.run("-v", "-dir="+dir, "validate")
+		require.NoError(t, err)
+		require.Contains(t, out, "00001_users.go")
+		for _, name := range unversioned {
+			require.NotContains(t, out, name)
+		}
+
+		// A file given by its path is validated.
+		_, err = cli.run("-dir="+filepath.Join(dir, "helpers.go"), "validate")
+		require.ErrorContains(t, err, `failed to get version from file`)
+
+		// SQL files without a version stay an error.
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "seed.sql"), []byte("-- +goose Up\nSELECT 1;\n"), 0644))
+		_, err = cli.run("-dir="+dir, "validate")
+		require.ErrorContains(t, err, `failed to get version from file`)
+		require.ErrorContains(t, err, "seed.sql")
+	})
 	t.Run("create_and_fix", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()

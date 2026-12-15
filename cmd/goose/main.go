@@ -21,6 +21,7 @@ import (
 	"github.com/mfridman/xflag"
 	"github.com/pressly/goose/v3"
 	"github.com/pressly/goose/v3/internal/migrationstats"
+	"github.com/pressly/goose/v3/internal/versions"
 )
 
 var (
@@ -330,6 +331,7 @@ Commands:
     reset                Roll back all migrations
     status               Dump the migration status for the current DB
     version              Print the current version of the database
+    init                 Create the migrations directory with a starter SQL migration
     create NAME [sql|go] Creates new migration file with the current timestamp
     env                  Print the current Goose environment configuration
     fix                  Apply sequential ordering to migrations
@@ -391,11 +393,23 @@ func gatherFilenames(filename string) ([]string, error) {
 	var filenames []string
 	if stat.IsDir() {
 		for _, pattern := range []string{"*.sql", "*.go"} {
-			file, err := filepath.Glob(filepath.Join(filename, pattern))
+			files, err := filepath.Glob(filepath.Join(filename, pattern))
 			if err != nil {
 				return nil, err
 			}
-			filenames = append(filenames, file...)
+			for _, file := range files {
+				if strings.HasSuffix(file, "_test.go") {
+					continue
+				}
+				// Skip Go files without a valid version prefix, such as helpers.go, like the
+				// migration collectors do. SQL files without a valid version stay an error.
+				if filepath.Ext(file) == ".go" {
+					if _, err := goose.NumericComponent(file); err != nil {
+						continue
+					}
+				}
+				filenames = append(filenames, file)
+			}
 		}
 	} else {
 		filenames = append(filenames, filename)
@@ -414,6 +428,13 @@ func printValidate(filename string, verbose bool) error {
 		false,
 	)
 	if err != nil {
+		return err
+	}
+	check := versions.NewDuplicateCheck(len(stats))
+	for _, s := range stats {
+		check.Add(s.Version, s.FileName)
+	}
+	if err := check.Err(); err != nil {
 		return err
 	}
 	// TODO(mf): we should introduce a --debug flag, which allows printing

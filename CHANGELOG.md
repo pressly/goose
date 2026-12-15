@@ -7,12 +7,36 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Update dependencies. `modernc.org/libc` now matches the version `modernc.org/sqlite` requires
+  (#1150)
+
 ### Fixed
 
 - The `validate` command is now part of the stable API: custom binaries can run it via
   `goose.Run`/`goose.RunContext` or call the new `goose.Validate` function, and
   `goose DRIVER DBSTRING validate` no longer fails with "no such command" (the driver and
   connection string are ignored) (#807)
+- `goose validate` skips `*_test.go` files when it scans a directory.
+- `goose validate` skips Go files without a valid version prefix, such as `helpers.go`, when it
+  scans a directory. The migration commands already skip these files.
+- The Provider returns an error for a Go migration registered from a file without a valid version
+  prefix, such as `0002-users.go`. Before, it listed the migration as version 0, and `Up` did not
+  apply it unless versioning was disabled. The legacy API already returns this error.
+- Duplicate migration versions return an error instead of a panic, and `goose validate` reports
+  them (#1203)
+
+### Removed
+
+- **Breaking:** remove `pkg/dockermanage`. Use
+  [`github.com/pressly/dockermanage`](https://github.com/pressly/dockermanage) instead (#1188)
+
+## [v3.30.2] - 2026-11-25
+
+### Changed
+
+- Remove the `github.com/sethvargo/go-retry` dependency
 
 ## [v3.30.1] - 2026-11-12
 
@@ -409,7 +433,8 @@ Here's a quick summary:
 - Add new `context.Context`-aware functions and methods, for both sql and go migrations.
 - Return error when no migration files found or dir is not a directory.
 
-[Unreleased]: https://github.com/pressly/goose/compare/v3.30.1...HEAD
+[Unreleased]: https://github.com/pressly/goose/compare/v3.30.2...HEAD
+[v3.30.2]: https://github.com/pressly/goose/compare/v3.30.1...v3.30.2
 [v3.30.1]: https://github.com/pressly/goose/compare/v3.30.0...v3.30.1
 [v3.30.0]: https://github.com/pressly/goose/compare/v3.29.0...v3.30.0
 [v3.29.0]: https://github.com/pressly/goose/compare/v3.28.0...v3.29.0

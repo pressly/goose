@@ -27,37 +27,46 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ matrix.go-version }}
-      - name: Check Go code formatting
-        run: |
-          if [ "$(gofmt -s -l . | wc -l)" -gt 0 ]; then
-            gofmt -s -l .
-            echo "Please format Go code by running: go fmt ./..."
-            exit 1
-          fi
-      - name: Install tparse
-        run: |
-          mkdir -p $HOME/.local/bin
-          curl -L -o $HOME/.local/bin/tparse https://github.com/mfridman/tparse/releases/latest/download/tparse_linux_x86_64
-          chmod +x $HOME/.local/bin/tparse
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          # Each job has its own cache key, so each job can save its own build
+          # cache. The Makefile has the test flags, for example -race.
+          cache-dependency-path: |
+            go.sum
+            Makefile
+      - name: Check pinned Go deps
+        run: make check-deps
       - name: Run tests
         run: |
           make add-gowork
           mkdir -p bin
-          go vet ./...
           go build ./...
-          make test-packages
+          make test
+
+  snapshot:
+    name: GoReleaser dry run
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          # A separate cache keeps the cross-compiled builds for all release
+          # targets. Pull requests do not run this job, so they never restore it.
+          cache-dependency-path: |
+            go.sum
+            .goreleaser.yaml
       - name: Install GoReleaser
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.go-version == 'stable'
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           install-only: true
           distribution: goreleaser
           version: "~> v2"
-      - name: Gorelease dry-run
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.go-version == 'stable'
-        run: |
-          goreleaser release --skip=publish --snapshot --fail-fast --clean
+      - name: GoReleaser dry run
+        run: make snapshot

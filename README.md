@@ -6,6 +6,8 @@
 CI](https://github.com/pressly/goose/actions/workflows/ci.yaml/badge.svg)](https://github.com/pressly/goose/actions/workflows/ci.yaml)
 [![Go
 Reference](https://pkg.go.dev/badge/github.com/pressly/goose/v3.svg)](https://pkg.go.dev/github.com/pressly/goose/v3)
+[![Best of
+Go](https://bestofgo.dev/badge/pressly/goose.svg)](https://bestofgo.dev/pressly/goose)
 
 Goose is a database migration tool. Both a CLI and a library.
 
@@ -64,7 +66,7 @@ docker run --rm \
 Tags: `vX.Y.Z`, `vX.Y`, `vX`, and `latest`. To copy the binary into your own image:
 
 ```dockerfile
-COPY --from=ghcr.io/pressly/goose:v3.30.1 /usr/local/bin/goose /usr/local/bin/goose
+COPY --from=ghcr.io/pressly/goose:v3.30.2 /usr/local/bin/goose /usr/local/bin/goose
 ```
 
 See [installation documentation](https://pressly.github.io/goose/installation/) for more details.
@@ -163,6 +165,7 @@ Commands:
     reset                Roll back all migrations
     status               Dump the migration status for the current DB
     version              Print the current version of the database
+    init                 Create the migrations directory with a starter SQL migration
     create NAME [sql|go] Creates new migration file with the current timestamp
     env                  Print the current Goose environment configuration
     fix                  Apply sequential ordering to migrations
