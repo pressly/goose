@@ -17,7 +17,11 @@ func validate(dir string) error {
 	}
 	for _, m := range migrations {
 		if m.Registered {
-			// A registered Go migration is built into the binary, so there is no file to check.
+			// A registered Go migration is built into the binary, so there is no file to check. Its
+			// name must end in .go, because up selects the migration type by file extension.
+			if filepath.Ext(m.Source) != ".go" {
+				return fmt.Errorf("registered go migration %q must have a .go file extension", m.Source)
+			}
 			continue
 		}
 		switch filepath.Ext(m.Source) {

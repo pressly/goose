@@ -49,6 +49,13 @@ func TestValidate(t *testing.T) {
 		err := goose.RunContext(context.Background(), "validate", nil, dir)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "00001_bad_down.sql")
+		require.Contains(t, err.Error(), "missing '-- +goose StatementEnd'")
+	})
+	t.Run("registered_go_migration_with_sql_name", func(t *testing.T) {
+		t.Cleanup(goose.ResetGlobalMigrations)
+		goose.AddNamedMigrationContext("00099_b.sql", nil, nil)
+		err := goose.RunContext(context.Background(), "validate", nil, "testdata/migrations")
+		require.EqualError(t, err, `registered go migration "00099_b.sql" must have a .go file extension`)
 	})
 	t.Run("registered_go_migration_with_file", func(t *testing.T) {
 		t.Cleanup(goose.ResetGlobalMigrations)
