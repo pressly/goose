@@ -499,6 +499,10 @@ func Down(tx *sql.Tx) error {
 Note that Go migration files must begin with a numeric value, followed by an underscore, and must
 not end with `*_test.go`.
 
+A custom binary can also run the `validate` command without a database connection, for example
+`goose.RunContext(ctx, "validate", nil, dir)`. It parses each SQL migration and checks that each Go
+migration file in `dir` is registered in the binary.
+
 # Hybrid Versioning
 
 Please, read the [versioning
