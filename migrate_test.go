@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -281,4 +282,52 @@ func clearMap(m map[int64]*Migration) {
 	for k := range m {
 		delete(m, k)
 	}
+}
+
+func TestNumericComponent(t *testing.T) {
+	t.Parallel()
+	const expected = "expected a version greater than zero, then an underscore, such as 00001_create_users"
+	tests := []struct {
+		filename string
+		want     int64
+		wantErr  string
+	}{
+		{"00001_create_users.sql", 1, ""},
+		{"migrations/20240101120000_add_index.go", 20240101120000, ""},
+		{"00002_.sql", 2, ""},
+		{"helpers.txt", 0, "migration file must have a .sql or .go extension"},
+		{"0002-users.go", 0, "file name has no underscore: " + expected + ".go"},
+		{"notes_b.sql", 0, `version "notes" is not a valid number: ` + expected + ".sql"},
+		{"_foo.sql", 0, "no version before the underscore: " + expected + ".sql"},
+		{"users.sql", 0, "file name has no underscore: " + expected + ".sql"},
+		{"001-create_users.go", 0, `version "001-create" is not a valid number: ` + expected + ".go"},
+		{"99999999999999999999_big.sql", 0, "version 99999999999999999999 is too large: the maximum is 9223372036854775807"},
+		{"-99999999999999999999_neg.sql", 0, "version -99999999999999999999 is too small: " + expected + ".sql"},
+		{"0_init.sql", 0, "version 0 is too small: " + expected + ".sql"},
+		{"-5_neg.sql", 0, "version -5 is too small: " + expected + ".sql"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.filename, func(t *testing.T) {
+			got, err := NumericComponent(tc.filename)
+			if tc.wantErr != "" {
+				require.EqualError(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func TestNumericComponentWrapsStrconvError(t *testing.T) {
+	t.Parallel()
+	// The error keeps the strconv error in the chain, as before the message was changed.
+	_, err := NumericComponent("notes_b.sql")
+	var numErr *strconv.NumError
+	require.ErrorAs(t, err, &numErr)
+	require.ErrorIs(t, err, strconv.ErrSyntax)
+	_, err = NumericComponent("99999999999999999999_big.sql")
+	require.ErrorIs(t, err, strconv.ErrRange)
+	_, err = NumericComponent("_foo.sql")
+	require.ErrorIs(t, err, strconv.ErrSyntax)
 }

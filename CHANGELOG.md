@@ -11,6 +11,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Update dependencies. `modernc.org/libc` now matches the version `modernc.org/sqlite` requires
   (#1150)
+- A migration file name without a valid version gives an error that states the expected form,
+  for example `version "notes" is not a valid number: expected a version greater than zero, then
+  an underscore, such as 00001_create_users.sql`. The text of the errors from `NumericComponent`
+  changed.
 
 ### Fixed
 

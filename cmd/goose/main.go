@@ -409,7 +409,7 @@ func gatherFilenames(filename string) ([]string, error) {
 						// A file that registers a migration in init is not a helper: goose takes the
 						// version of that migration from the filename.
 						if registersByFilename(file) {
-							return nil, fmt.Errorf("failed to get version from file %q: %w: the file registers a Go migration, so its name must start with a version and an underscore, such as 00002_users.go", file, err)
+							return nil, fmt.Errorf("failed to get version from file %q: the file registers a Go migration in init, so goose takes the version from its name: %w", file, err)
 						}
 						continue
 					}

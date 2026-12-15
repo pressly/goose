@@ -188,7 +188,7 @@ func init() { goose.AddMigrationContext(nil, nil) }
 		// the version of the migration from the filename.
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "0002-users.go"), migration, 0644))
 		_, err = cli.run("-dir="+dir, "validate")
-		require.ErrorContains(t, err, `0002-users.go": no filename separator '_' found: the file registers a Go migration, so its name must start with a version and an underscore, such as 00002_users.go`)
+		require.ErrorContains(t, err, `0002-users.go": the file registers a Go migration in init, so goose takes the version from its name: file name has no underscore: expected a version greater than zero, then an underscore, such as 00001_create_users.go`)
 		require.NoError(t, os.Remove(filepath.Join(dir, "0002-users.go")))
 
 		// SQL files without a version stay an error.

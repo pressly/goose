@@ -56,10 +56,10 @@ func checkGoMigration(m *Migration) error {
 		// version. This field is not intended to be used for descriptive purposes.
 		version, err := NumericComponent(m.Source)
 		if err != nil {
-			return fmt.Errorf("invalid source: %w", err)
+			return fmt.Errorf("invalid source %q: %w", m.Source, err)
 		}
 		if version != m.Version {
-			return fmt.Errorf("version:%d does not match numeric component in source %q", m.Version, m.Source)
+			return fmt.Errorf("version %d does not match the version in source %q", m.Version, m.Source)
 		}
 	}
 	if err := checkGoFunc(m.goUp); err != nil {
