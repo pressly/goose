@@ -20,6 +20,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/mfridman/xflag"
 	"github.com/pressly/goose/v3"
+	"github.com/pressly/goose/v3/internal/goparser"
 	"github.com/pressly/goose/v3/internal/migrationstats"
 	"github.com/pressly/goose/v3/internal/versions"
 )
@@ -435,7 +436,7 @@ func registersByFilename(filename string) bool {
 		return false
 	}
 	defer f.Close()
-	return migrationstats.RegistersByFilename(f)
+	return goparser.RegistersByFilename(f)
 }
 
 func printValidate(filename string, verbose bool) error {
