@@ -391,6 +391,13 @@ func gatherFilenames(filename string) ([]string, error) {
 				if strings.HasSuffix(file, "_test.go") {
 					continue
 				}
+				// Skip Go files without a valid version prefix, such as helpers.go, like the
+				// migration collectors do. SQL files without a valid version stay an error.
+				if filepath.Ext(file) == ".go" {
+					if _, err := goose.NumericComponent(file); err != nil {
+						continue
+					}
+				}
 				filenames = append(filenames, file)
 			}
 		}

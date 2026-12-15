@@ -15,6 +15,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - `goose validate` skips `*_test.go` files when it scans a directory.
+- `goose validate` skips Go files without a valid version prefix, such as `helpers.go`, when it
+  scans a directory. The migration commands already skip these files.
 - Duplicate migration versions return an error instead of a panic, and `goose validate` reports
   them (#1203)
 
