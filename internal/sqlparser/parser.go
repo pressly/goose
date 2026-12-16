@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"strings"
+	"unicode"
 
 	"github.com/mfridman/interpolate"
 )
@@ -114,16 +115,11 @@ func ParseSQLMigration(r io.Reader, direction Direction, debug bool) (stmts []st
 			continue
 		}
 
-		// Check for annotations.
-		// All annotations must be in format: "-- +goose [annotation]"
-		if strings.HasPrefix(strings.TrimSpace(line), "--") && strings.Contains(line, "+goose") {
-			var cmd annotation
-
-			cmd, err = extractAnnotation(line)
-			if err != nil {
-				return nil, false, fmt.Errorf("failed to parse annotation line %q: %w", line, err)
-			}
-
+		cmd, ok, err := parseAnnotation(line)
+		if err != nil {
+			return nil, false, fmt.Errorf("failed to parse annotation line %q: %w", line, err)
+		}
+		if ok {
 			switch cmd {
 			case annotationUp:
 				switch stateMachine.get() {
@@ -304,41 +300,80 @@ var (
 	errInvalidAnnotation = errors.New("invalid annotation")
 )
 
-// extractAnnotation extracts the annotation from the line.
-// All annotations must be in format: "-- +goose [annotation]"
-// Allowed annotations: Up, Down, StatementBegin, StatementEnd, NO TRANSACTION, ENVSUB ON, ENVSUB OFF
-func extractAnnotation(line string) (annotation, error) {
-	// If line contains leading whitespace - return error.
-	if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
-		return "", fmt.Errorf("%q contains leading whitespace: %w", line, errInvalidAnnotation)
+const annotationMarker = "+goose"
+
+// parseAnnotation returns false for SQL and ordinary comments.
+func parseAnnotation(line string) (annotation, bool, error) {
+	comment, ok := strings.CutPrefix(strings.TrimSpace(line), "--")
+	if !ok {
+		return "", false, nil
+	}
+	before, after, ok := strings.Cut(comment, annotationMarker)
+	if !ok {
+		return "", false, nil
 	}
 
-	// Extract the annotation from the line, by removing the leading "--"
-	cmd := strings.ReplaceAll(line, "--", "")
-
-	// Extract the annotation from the line, by removing the leading "+goose"
-	cmd = strings.Replace(cmd, "+goose", "", 1)
-
-	if strings.Contains(cmd, "+goose") {
-		return "", fmt.Errorf("%q contains multiple '+goose' annotations: %w", cmd, errInvalidAnnotation)
+	// Keep "-- -- +goose Down" and "---- +goose Down" active, as in earlier versions.
+	// Ignoring these annotations would move rollback statements into Up.
+	before = strings.ReplaceAll(before, "--", "")
+	prefix := strings.TrimSpace(before)
+	hasText := strings.TrimLeftFunc(prefix, func(r rune) bool {
+		return r == '-' || unicode.IsSpace(r)
+	}) != ""
+	cmd := strings.ReplaceAll(after, "--", "")
+	if hasText {
+		// Recover the name in "-- Down +goose" so the error can suggest the correct annotation.
+		cmd = before + cmd
 	}
-
-	// Remove leading and trailing whitespace from the annotation command.
 	cmd = strings.TrimSpace(cmd)
-
-	if cmd == "" {
-		return "", errEmptyAnnotation
+	for name := range supportedAnnotations {
+		if !strings.EqualFold(string(name), cmd) {
+			continue
+		}
+		if prefix != "" {
+			reason := "extra dashes before '+goose'"
+			if hasText {
+				reason = "misplaced '+goose' marker"
+			}
+			return "", false, fmt.Errorf("%s, use %q: %w", reason, "-- +goose "+string(name), errInvalidAnnotation)
+		}
+		if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
+			return "", false, fmt.Errorf("%q contains leading whitespace: %w", line, errInvalidAnnotation)
+		}
+		return name, true, nil
 	}
+	if hasText {
+		if !hasUnquotedMarker(comment) {
+			return "", false, nil
+		}
+		return "", false, fmt.Errorf(`start annotations with "-- +goose" or put examples in double quotes: %w`, errInvalidAnnotation)
+	}
+	if cmd == "" {
+		return "", false, errEmptyAnnotation
+	}
+	if strings.Contains(cmd, annotationMarker) {
+		return "", false, fmt.Errorf("%q contains multiple '+goose' annotations: %w", line, errInvalidAnnotation)
+	}
+	return "", false, fmt.Errorf("%q not supported: %w", cmd, errInvalidAnnotation)
+}
 
-	a := annotation(cmd)
-
-	for s := range supportedAnnotations {
-		if strings.EqualFold(string(s), string(a)) {
-			return s, nil
+// hasUnquotedMarker skips pairs of double quotes on this comment line.
+// An opening quote alone cannot hide an annotation.
+func hasUnquotedMarker(comment string) bool {
+	for {
+		text, rest, quoted := strings.Cut(comment, `"`)
+		if strings.Contains(text, annotationMarker) {
+			return true
+		}
+		if !quoted {
+			return false
+		}
+		var closed bool
+		_, comment, closed = strings.Cut(rest, `"`)
+		if !closed {
+			return strings.Contains(rest, annotationMarker)
 		}
 	}
-
-	return "", fmt.Errorf("%q not supported: %w", cmd, errInvalidAnnotation)
 }
 
 func missingSemicolonError(state parserState, direction Direction, s string) error {

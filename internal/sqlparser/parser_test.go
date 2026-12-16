@@ -91,6 +91,160 @@ func TestSplitStatements(t *testing.T) {
 	}
 }
 
+func TestCommentsMentioningAnnotations(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		sql  string
+		up   string
+		down string
+	}{
+		{
+			name: "before Up",
+			sql:  "-- See \"+goose Up\" below.\n-- +goose Up\nSELECT 1;\n-- +goose Down\nSELECT 2;",
+			up:   "SELECT 1;",
+			down: "SELECT 2;",
+		},
+		{
+			name: "before statements",
+			sql:  "-- +goose Up\n-- This uses \"+goose\" annotations.\nSELECT 1;\n-- +goose Down\n\t-- The \"+goose Down\" statement follows.\nSELECT 2;",
+			up:   "SELECT 1;",
+			down: "SELECT 2;",
+		},
+		{
+			name: "inside statements",
+			sql:  "-- +goose Up\nSELECT\n-- The \"+goose Up\" statement.\n1;\n-- +goose Down\nSELECT\n-- The \"+goose Down\" statement.\n2;",
+			up:   "SELECT\n-- The \"+goose Up\" statement.\n1;",
+			down: "SELECT\n-- The \"+goose Down\" statement.\n2;",
+		},
+		{
+			name: "inside StatementBegin",
+			sql:  "-- +goose Up\n-- +goose StatementBegin\nSELECT 1;\n-- This mentions \"+goose StatementEnd\".\nSELECT 2;\n-- +goose StatementEnd\n-- +goose Down\nSELECT 3;",
+			up:   "SELECT 1;\n-- This mentions \"+goose StatementEnd\".\nSELECT 2;",
+			down: "SELECT 3;",
+		},
+		{
+			name: "multiple quoted examples",
+			sql:  "-- Compare \"-- +goose Up\" and \"+goose Down\".\n-- +goose Up\nSELECT 1;\n-- +goose Down\nSELECT 2;",
+			up:   "SELECT 1;",
+			down: "SELECT 2;",
+		},
+		{
+			name: "trailing dashes",
+			sql:  "-- +goose Up --\nSELECT 1;\n-- +goose Down --\nSELECT 2;",
+			up:   "SELECT 1;",
+			down: "SELECT 2;",
+		},
+		{
+			name: "marker case",
+			sql:  "-- +GOOSE NO TRANSACTION\n-- +goose Up\n-- +Goose Down\nSELECT 1;\n-- +goose Down\nSELECT 2;",
+			up:   "SELECT 1;",
+			down: "SELECT 2;",
+		},
+		{
+			name: "annotation whitespace",
+			sql:  "--+goose Up\nSELECT 1;\n--\t+goose Down\nSELECT 2;",
+			up:   "SELECT 1;",
+			down: "SELECT 2;",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			for _, direction := range []Direction{DirectionUp, DirectionDown} {
+				t.Run(direction.String(), func(t *testing.T) {
+					statements, useTx, err := ParseSQLMigration(strings.NewReader(tt.sql), direction, false)
+					require.NoError(t, err)
+					require.True(t, useTx)
+					want := tt.up
+					if direction == DirectionDown {
+						want = tt.down
+					}
+					require.Equal(t, []string{want}, statements)
+				})
+			}
+		})
+	}
+}
+
+func TestPairedDashesBeforeDown(t *testing.T) {
+	t.Parallel()
+
+	for _, line := range []string{"---- +goose Down", "-- -- +goose Down"} {
+		t.Run(line, func(t *testing.T) {
+			sql := "-- +goose Up\nCREATE TABLE t (id int);\n" + line + "\nDROP TABLE t;"
+			for direction, want := range map[Direction]string{
+				DirectionUp:   "CREATE TABLE t (id int);",
+				DirectionDown: "DROP TABLE t;",
+			} {
+				stmts, _, err := ParseSQLMigration(strings.NewReader(sql), direction, false)
+				require.NoError(t, err, direction.String())
+				require.Equal(t, []string{want}, stmts, direction.String())
+			}
+		})
+	}
+}
+
+// The statement annotations stay active, but the commented SQL must never run.
+func TestCommentedOutDownBlock(t *testing.T) {
+	t.Setenv("CLICKHOUSE_DATABASE", "example")
+	sql := `-- +goose ENVSUB ON
+-- +goose Up
+CREATE TABLE ${CLICKHOUSE_DATABASE}.events (id int);
+-- +goose Down
+-- -- +goose StatementBegin
+-- -- DROP TABLE IF EXISTS ${CLICKHOUSE_DATABASE}.events;
+-- -- +goose StatementEnd`
+
+	up, _, err := ParseSQLMigration(strings.NewReader(sql), DirectionUp, false)
+	require.NoError(t, err)
+	require.Equal(t, []string{"CREATE TABLE example.events (id int);"}, up)
+	down, _, err := ParseSQLMigration(strings.NewReader(sql), DirectionDown, false)
+	require.NoError(t, err)
+	require.Empty(t, down)
+}
+
+// A malformed Down annotation must not move statements into the Up migration.
+func TestMalformedAnnotations(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		line string
+		hint string
+	}{
+		{line: "-- TODO +goose Down", hint: "double quotes"},
+		{line: "-- See +goose Up below.", hint: "double quotes"},
+		{line: "-- Some text +goose", hint: "double quotes"},
+		{line: `-- See "+goose Down`, hint: "double quotes"},
+		{line: `-- See "+goose Up" and +goose Down`, hint: "double quotes"},
+		{line: `-- See +goose Up and "+goose Down"`, hint: "double quotes"},
+		{line: "-- All goose .sql files are expected to have a -- +goose Up annotation.", hint: "double quotes"},
+		{line: "--- +goose Down", hint: `use "-- +goose Down"`},
+		{line: "----- +goose Down", hint: `use "-- +goose Down"`},
+		{line: "-- - +goose Down", hint: `use "-- +goose Down"`},
+		{line: "-- - - +goose Down", hint: `use "-- +goose Down"`},
+		{line: "--- +goose statementbegin", hint: `use "-- +goose StatementBegin"`},
+		{line: "-- Down +goose", hint: `use "-- +goose Down"`},
+		{line: "-- ENVSUB ON +goose", hint: `use "-- +goose ENVSUB ON"`},
+		{line: "-- -- ENVSUB OFF +goose", hint: `use "-- +goose ENVSUB OFF"`},
+		{line: "-- Do+goosewn", hint: `use "-- +goose Down"`},
+		{line: "-- no transaction +goose", hint: `use "-- +goose NO TRANSACTION"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.line, func(t *testing.T) {
+			t.Parallel()
+			sql := "-- +goose Up\nSELECT 1;\n" + tt.line + "\nSELECT 2;\n"
+			for _, direction := range []Direction{DirectionUp, DirectionDown} {
+				_, _, err := ParseSQLMigration(strings.NewReader(sql), direction, debug)
+				require.ErrorIs(t, err, errInvalidAnnotation, direction.String())
+				require.ErrorContains(t, err, tt.hint, direction.String())
+			}
+		})
+	}
+}
+
 func TestInvalidUp(t *testing.T) {
 	t.Parallel()
 
@@ -531,7 +685,7 @@ $$ LANGUAGE sql;
 	require.Contains(t, stmts[0], "SELECT $1 + 1 AS foo;")
 }
 
-func Test_extractAnnotation(t *testing.T) {
+func TestParseAnnotation(t *testing.T) {
 	tests := []struct {
 		name    string
 		input   string
@@ -598,11 +752,31 @@ func Test_extractAnnotation(t *testing.T) {
 			want:    "",
 			wantErr: true,
 		},
+		{
+			name:    "extra dashes - error",
+			input:   "--- +goose Down",
+			wantErr: true,
+		},
+		{
+			name:  "trailing dashes",
+			input: "-- +goose Down --",
+			want:  annotationDown,
+		},
+		{
+			name:    "trailing comment - error",
+			input:   "-- +goose Down -- drop the table",
+			wantErr: true,
+		},
+		{
+			name:  "ordinary comment",
+			input: "-- See \"+goose Up\" below.",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := extractAnnotation(tt.input)
+			got, ok, err := parseAnnotation(tt.input)
+			require.Equal(t, tt.want != "", ok)
 			if tt.wantErr {
 				require.Error(t, err)
 			} else {

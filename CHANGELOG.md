@@ -11,6 +11,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Update dependencies. `modernc.org/libc` now matches the version `modernc.org/sqlite` requires
   (#1150)
+- **Breaking:** Goose rejects misplaced markers such as `-- Down +goose` and
+  `-- ENVSUB ON +goose`. The error shows the correct annotation. Extra pairs of dashes
+  still leave annotations such as `-- -- +goose Down` active (#1210).
+
+### Fixed
+
+- `goose init` now quotes annotation examples so that the generated migration passes
+  `validate` and `up`. In older files, remove the explanatory comments or put double quotes
+  around each example, as in `-- See "+goose Up" below.` (#1137, #1209, #1210)
 
 ### Fixed
 
