@@ -1,6 +1,7 @@
 package goose
 
 import (
+	"bytes"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -57,6 +58,17 @@ func CreateWithTemplate(db *sql.DB, dir string, tmpl *template.Template, name, m
 		}
 	}
 
+	vars := tmplVars{
+		Version:   version,
+		CamelName: camelCase(name),
+	}
+	var content bytes.Buffer
+	if err := tmpl.Execute(&content, vars); err != nil {
+		return fmt.Errorf("failed to execute tmpl: %w", err)
+	}
+
+	// The file is opened only after rendering, so a template error takes precedence over an
+	// existing destination.
 	path := filepath.Join(dir, filename)
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
 	if err != nil {
@@ -64,12 +76,11 @@ func CreateWithTemplate(db *sql.DB, dir string, tmpl *template.Template, name, m
 	}
 	defer f.Close()
 
-	vars := tmplVars{
-		Version:   version,
-		CamelName: camelCase(name),
-	}
-	if err := tmpl.Execute(f, vars); err != nil {
-		return fmt.Errorf("failed to execute tmpl: %w", err)
+	if _, err := content.WriteTo(f); err != nil {
+		// O_EXCL guarantees this call created the file, so don't leave it partially written.
+		// Close first: Windows cannot remove an open file.
+		_ = f.Close()
+		return errors.Join(fmt.Errorf("failed to write migration file: %w", err), os.Remove(path))
 	}
 
 	log.Printf("Created new file: %s", f.Name())
