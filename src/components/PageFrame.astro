@@ -124,10 +124,22 @@ const keepNav = inBlog ? undefined : 'mk-nav';
 		else if (item.bottom > box.bottom - 8) nav.scrollTop += item.bottom - box.bottom + 8;
 	}
 
+	// Persisted elements stay in the page during navigation. Clear their copies in the new
+	// document before the swap so Starlight's <site-search> does not initialize a second time.
+	function clearPersistedCopies(newDoc: Document) {
+		const attr = 'data-astro-transition-persist';
+		for (const el of document.body.querySelectorAll(`[${attr}]`)) {
+			const id = el.getAttribute(attr);
+			if (!id) continue;
+			newDoc.body.querySelector(`[${attr}="${CSS.escape(id)}"]`)?.replaceChildren();
+		}
+	}
+
 	// Keep the scroll position of the sidebar when the page content changes.
 	let navScroll = 0;
-	document.addEventListener('astro:before-swap', () => {
+	document.addEventListener('astro:before-swap', (event) => {
 		navScroll = getNav()?.scrollTop ?? 0;
+		clearPersistedCopies(event.newDocument);
 	});
 	document.addEventListener('astro:after-swap', () => {
 		const nav = getNav();
