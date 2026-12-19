@@ -47,6 +47,19 @@ const (
 	gooseStatementEndDown                      // 6
 )
 
+// inDirection reports whether statements in the given state belong to the
+// direction being parsed.
+func inDirection(state parserState, direction Direction) bool {
+	switch state {
+	case gooseUp, gooseStatementBeginUp, gooseStatementEndUp:
+		return direction == DirectionUp
+	case gooseDown, gooseStatementBeginDown, gooseStatementEndDown:
+		return direction == DirectionDown
+	default:
+		return false
+	}
+}
+
 type stateMachine struct {
 	state   parserState
 	verbose bool
@@ -200,7 +213,10 @@ func ParseSQLMigration(r io.Reader, direction Direction, debug bool) (stmts []st
 		case gooseStatementEndDown, gooseStatementEndUp:
 			// Do not include the "+goose StatementEnd" annotation in the final statement.
 		default:
-			if useEnvsub {
+			// Only substitute in the direction being parsed. Statements in
+			// the other direction are discarded below, so a required
+			// variable there must not fail this parse.
+			if useEnvsub && inDirection(stateMachine.get(), direction) {
 				expanded, err := interpolate.Expand(line, interpolate.LookupFunc(os.LookupEnv))
 				if err != nil {
 					return nil, false, fmt.Errorf("variable substitution failed: %w:\n%s", err, line)
