@@ -53,8 +53,11 @@ func Parse(r io.Reader) (*Migration, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Match the Goose import when present. Otherwise keep matching by function name.
+	name, imported := gooseImportName(astFile)
 	// A file can have more than one init function. initFunc is the first one.
 	var initFunc *ast.FuncDecl
+	var calls []registerCall
 	for _, decl := range astFile.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
 		if !ok || !isInitFunc(fn) {
@@ -63,19 +66,23 @@ func Parse(r io.Reader) (*Migration, error) {
 		if initFunc == nil {
 			initFunc = fn
 		}
-		// A migration registered in init, with one of the goose.AddMigration functions.
-		if len(registerCalls(fn)) > 0 {
-			return parseInitFunc(fn)
+		// Registrations in different init functions share the version from the filename.
+		for _, rc := range registerCalls(fn) {
+			if !imported || rc.pkg == name {
+				calls = append(calls, rc)
+			}
+		}
+		if len(calls) > 1 {
+			break
 		}
 	}
 	// A migration built with goose.NewGoMigration, which the application passes to the Provider
 	// with goose.WithGoMigrations. The call can be anywhere in the file.
-	if callsNewGoMigration(astFile) {
+	if len(calls) == 0 && callsNewGoMigration(astFile) {
 		return &Migration{Constructed: true}, nil
 	}
 	if initFunc != nil {
-		// Report the problem with init.
-		return parseInitFunc(initFunc)
+		return parseInitFuncs(initFunc, calls)
 	}
 	return nil, errors.New("no goose migration found: expected an init function that calls goose.AddMigrationContext, or a call to goose.NewGoMigration")
 }
@@ -194,18 +201,14 @@ func callsNewGoMigration(astFile *ast.File) bool {
 	return found
 }
 
-func parseInitFunc(fd *ast.FuncDecl) (*Migration, error) {
-	if fd == nil {
-		return nil, fmt.Errorf("function declaration must not be nil")
-	}
-	if fd.Body == nil {
-		return nil, fmt.Errorf("no function body")
-	}
-	if len(fd.Body.List) == 0 {
-		return nil, fmt.Errorf("no registered goose functions")
-	}
-	calls := registerCalls(fd)
+func parseInitFuncs(first *ast.FuncDecl, calls []registerCall) (*Migration, error) {
 	if len(calls) == 0 {
+		if first.Body == nil {
+			return nil, fmt.Errorf("no function body")
+		}
+		if len(first.Body.List) == 0 {
+			return nil, fmt.Errorf("no registered goose functions")
+		}
 		return nil, fmt.Errorf("goose register function must be one of: %s",
 			strings.Join([]string{
 				registerGoFuncName,
