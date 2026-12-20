@@ -376,6 +376,15 @@ func TestParsingSecondInit(t *testing.T) {
 	require.True(t, g.DownFuncNil)
 }
 
+func TestParsingUnrelatedRegistration(t *testing.T) {
+	t.Parallel()
+	input := "package migrations\n\nimport g \"github.com/pressly/goose/v3\"\n\n" +
+		"func init() { g.AddMigrationContext(up, nil) }\n\n" +
+		"func init() { other.AddMigration(\"users\") }\n"
+	_, err := Parse(strings.NewReader(input))
+	require.NoError(t, err)
+}
+
 func TestParsingNewGoMigrationError(t *testing.T) {
 	t.Parallel()
 	const header = "package migrations\n\nimport \"github.com/pressly/goose/v3\"\n\n"
@@ -401,6 +410,11 @@ func TestParsingNewGoMigrationError(t *testing.T) {
 			name:    "second_init_error_and_new_go_migration",
 			input:   header + "func init() { setup() }\n\nfunc init() {\n\tgoose.AddMigrationContext(up, nil)\n\tgoose.AddMigration(up, nil)\n}\n\nvar m = goose.NewGoMigration(1, nil, nil)\n",
 			wantErr: "found duplicate registered functions",
+		},
+		{
+			name:    "duplicate_across_init_functions",
+			input:   header + "func init() { goose.AddMigrationContext(up, nil) }\n\nfunc init() { goose.AddMigrationNoTxContext(upNoTx, nil) }\n",
+			wantErr: "found duplicate registered functions:\nprevious: AddMigrationContext\ncurrent: AddMigrationNoTxContext",
 		},
 		{
 			// The arguments of the first call are checked before duplicates.
