@@ -70,3 +70,17 @@ func TestCreateDuplicateFile(t *testing.T) {
 		t.Fatalf("want os.ErrExist, got %v", err)
 	}
 }
+
+func TestCreateRejectsUnknownMigrationType(t *testing.T) {
+	dir := t.TempDir()
+	if err := Create(nil, dir, "add_users", "txt"); err == nil {
+		t.Fatal("expected error for unknown migration type, got nil")
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 0 {
+		t.Fatalf("expected no files to be created, got %v", files)
+	}
+}
