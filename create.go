@@ -26,6 +26,12 @@ func SetSequential(s bool) {
 
 // Create writes a new blank migration file.
 func CreateWithTemplate(db *sql.DB, dir string, tmpl *template.Template, name, migrationType string) error {
+	// Only .go and .sql files are ever collected as migrations, so anything
+	// else (usually a typo) would silently create a file goose never runs.
+	if migrationType != "go" && migrationType != "sql" {
+		return fmt.Errorf("migration type must be \"go\" or \"sql\" (got %q)", migrationType)
+	}
+
 	version := time.Now().UTC().Format(timestampFormat)
 
 	if sequential {
