@@ -358,7 +358,26 @@ func cleanupStatement(input string) string {
 //
 // The line is split into words on Unicode whitespace, the same way
 // bufio.ScanWords does, and the words before the first "--" are inspected.
+// stripTrailingBlockComments removes the block comments that end the line, so a
+// terminator followed by a comment still counts as the end of the statement.
+// A comment that does not close on the same line is left alone, and so is a
+// "/*" that is not part of a trailing comment.
+func stripTrailingBlockComments(line string) string {
+	for {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasSuffix(trimmed, "*/") {
+			return line
+		}
+		start := strings.LastIndex(trimmed, "/*")
+		if start < 0 {
+			return line
+		}
+		line = trimmed[:start]
+	}
+}
+
 func endsWithSemicolon(line string) bool {
+	line = stripTrailingBlockComments(line)
 	prev := ""
 	for word := range strings.FieldsSeq(line) {
 		if strings.HasPrefix(word, "--") {
