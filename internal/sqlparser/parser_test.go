@@ -648,4 +648,18 @@ CREATE TABLE b (id int);
 	require.Len(t, stmts, 2)
 	require.Contains(t, stmts[0], "CREATE TABLE a")
 	require.Contains(t, stmts[1], "CREATE TABLE b")
+
+	// The Down direction goes through the same check.
+	sql = `-- +goose Up
+CREATE TABLE a (id int);
+
+-- +goose Down
+DROP TABLE a; /* undo */
+DROP TABLE b;
+`
+	stmts, _, err = ParseSQLMigration(strings.NewReader(sql), DirectionDown, debug)
+	require.NoError(t, err)
+	require.Len(t, stmts, 2)
+	require.Contains(t, stmts[0], "DROP TABLE a")
+	require.Contains(t, stmts[1], "DROP TABLE b")
 }
