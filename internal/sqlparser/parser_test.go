@@ -40,6 +40,11 @@ func TestSemicolons(t *testing.T) {
 		{line: "END\u3000; -- comment", result: true},
 		{line: "END\u2028--;", result: false},
 		{line: "END;\u0085", result: true},
+		// A block comment after the terminator must not hide it.
+		{line: "END; /* comment */", result: true},
+		{line: "END; /* a */ /* b */", result: true},
+		{line: "END /* ; */", result: false},
+		{line: "END /* ; */;", result: true},
 	}
 
 	for _, test := range tests {
@@ -626,4 +631,21 @@ func TestLongLine(t *testing.T) {
 	tooLong := "SELECT '" + strings.Repeat("x", scanBufSize) + "';\n"
 	_, _, err = ParseSQLMigration(strings.NewReader("-- +goose Up\n"+tooLong), DirectionUp, debug)
 	require.Error(t, err)
+}
+
+func TestParseSQLMigrationTrailingBlockComment(t *testing.T) {
+	t.Parallel()
+
+	// A block comment that closes on the same line as the terminator used to
+	// swallow the next statement: the two statements were handed to the driver
+	// as a single one.
+	sql := `-- +goose Up
+CREATE TABLE a (id int); /* first table */
+CREATE TABLE b (id int);
+`
+	stmts, _, err := ParseSQLMigration(strings.NewReader(sql), DirectionUp, debug)
+	require.NoError(t, err)
+	require.Len(t, stmts, 2)
+	require.Contains(t, stmts[0], "CREATE TABLE a")
+	require.Contains(t, stmts[1], "CREATE TABLE b")
 }
