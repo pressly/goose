@@ -171,6 +171,9 @@ func main() {
 		return
 	}
 
+	if err := validateTLSOptions(driver, *certfile, *sslcert, *sslkey); err != nil {
+		log.Fatalf("goose run: %v", err)
+	}
 	db, err := goose.OpenDBWithDriver(driver, normalizeDBString(driver, dbstring, *certfile, *sslcert, *sslkey))
 	if err != nil {
 		log.Fatalf("-dbstring=%q: %v", dbstring, err)
@@ -210,6 +213,25 @@ func main() {
 	); err != nil {
 		log.Fatalf("goose run: %v", err)
 	}
+}
+
+// validateTLSOptions rejects TLS flags that would otherwise be silently ignored:
+// -certfile is what enables TLS for the mysql driver, and -ssl-cert/-ssl-key only
+// add a client certificate to that configuration.
+func validateTLSOptions(driver, certfile, sslcert, sslkey string) error {
+	if certfile == "" && sslcert == "" && sslkey == "" {
+		return nil
+	}
+	if driver != "mysql" {
+		return fmt.Errorf("-certfile, -ssl-cert and -ssl-key are only supported with the mysql driver, not %q", driver)
+	}
+	if (sslcert == "") != (sslkey == "") {
+		return errors.New("-ssl-cert and -ssl-key must be used together")
+	}
+	if sslcert != "" && certfile == "" {
+		return errors.New("-ssl-cert and -ssl-key require -certfile to enable TLS")
+	}
+	return nil
 }
 
 func printDrivers() {
