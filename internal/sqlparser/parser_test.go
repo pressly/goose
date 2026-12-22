@@ -40,6 +40,12 @@ func TestSemicolons(t *testing.T) {
 		{line: "END\u3000; -- comment", result: true},
 		{line: "END\u2028--;", result: false},
 		{line: "END;\u0085", result: true},
+		{line: "SELECT '--';", result: true},
+		{line: "SELECT '--'", result: false},
+		{line: "SELECT 1;--done", result: true},
+		{line: "SELECT 'a;--b';", result: true},
+		{line: "SELECT ' -- ';", result: true},
+		{line: "');", result: true},
 	}
 
 	for _, test := range tests {

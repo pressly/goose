@@ -9,6 +9,8 @@ import (
 	"log"
 	"os"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/mfridman/interpolate"
 )
@@ -353,18 +355,53 @@ func cleanupStatement(input string) string {
 	return strings.TrimSpace(input)
 }
 
-// Checks the line to see if the line has a statement-ending semicolon
-// or if the line contains a double-dash comment.
+// Checks the line to see if the line has a statement-ending semicolon,
+// ignoring a trailing double-dash comment.
 //
-// The line is split into words on Unicode whitespace, the same way
-// bufio.ScanWords does, and the words before the first "--" are inspected.
+// A "--" inside a quoted string or identifier does not start a comment,
+// and the comment does not need whitespace before it: both
+// "SELECT ' -- ';" and "SELECT 1;--done" end a statement.
 func endsWithSemicolon(line string) bool {
-	prev := ""
-	for word := range strings.FieldsSeq(line) {
-		if strings.HasPrefix(word, "--") {
-			break
+	var quote rune // 0 when not inside a quoted string or identifier
+	var last rune  // last non-space rune outside any comment
+	for i := 0; i < len(line); {
+		r, size := utf8.DecodeRuneInString(line[i:])
+		if quote != 0 {
+			if r == quote {
+				// A doubled quote is an escaped quote, not the end.
+				if i+size < len(line) && rune(line[i+size]) == quote {
+					i += 2 * size
+					continue
+				}
+				quote = 0
+				last = r
+			}
+			i += size
+			continue
 		}
-		prev = word
+		switch {
+		case r == '\'' || r == '"' || r == '`':
+			quote = r
+			last = r
+		case r == '-' && i+size < len(line) && line[i+size] == '-':
+			return last == ';'
+		case !unicode.IsSpace(r):
+			last = r
+		}
+		i += size
 	}
-	return strings.HasSuffix(prev, ";")
+	if quote != 0 {
+		// The line starts or ends inside a multi-line quoted string, so the
+		// quote state cannot be known from this line alone. Fall back to
+		// checking the last word before any "--" word, as before.
+		prev := ""
+		for word := range strings.FieldsSeq(line) {
+			if strings.HasPrefix(word, "--") {
+				break
+			}
+			prev = word
+		}
+		return strings.HasSuffix(prev, ";")
+	}
+	return last == ';'
 }
