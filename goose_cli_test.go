@@ -38,6 +38,61 @@ func TestLiteBinary(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "goose version: "+gooseTestBinaryVersion+"\n", out)
 	})
+	t.Run("offline_help", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		run := func(args ...string) (string, error) {
+			// A missing explicit env file would fail a database command.
+			cmd := exec.Command(cli.binaryPath, append([]string{"-env", "missing.env"}, args...)...)
+			cmd.Dir = dir
+			out, err := cmd.CombinedOutput()
+			return string(out), err
+		}
+		for _, tc := range []struct {
+			args []string
+			want string
+		}{
+			{[]string{"help"}, "skill [install]"},
+			{[]string{"docs"}, "reference/annotations"},
+			{[]string{"docs", "reference/annotations"}, "-- +goose StatementBegin"},
+			{[]string{"docs", "search", "CoNcUrReNtLy"}, "databases/postgres"},
+			{[]string{"docs", "-all"}, "# SQL file annotations"},
+		} {
+			out, err := run(tc.args...)
+			require.NoError(t, err, out)
+			require.Contains(t, out, tc.want)
+		}
+		for _, args := range [][]string{
+			{"docs", "../goose-migrations/SKILL"},
+			{"docs", "search"},
+			{"docs", "search", "no-such-match"},
+			{"docs", "-all", "index"},
+			{"skill", "install", "extra"},
+			{"-all", "up"},
+		} {
+			out, err := run(args...)
+			require.Error(t, err, args)
+			require.NotContains(t, out, "missing.env")
+		}
+
+		skill, err := run("skill")
+		require.NoError(t, err)
+		require.Contains(t, skill, "name: goose-migrations")
+		path := filepath.Join(dir, ".agents", "skills", "goose-migrations", "SKILL.md")
+		require.NoFileExists(t, path)
+		out, err := run("skill", "install")
+		require.NoError(t, err, out)
+		body, err := os.ReadFile(path)
+		require.NoError(t, err)
+		require.Equal(t, skill, string(body))
+
+		require.NoError(t, os.WriteFile(path, []byte("local changes"), 0644))
+		_, err = run("skill", "install")
+		require.Error(t, err)
+		body, err = os.ReadFile(path)
+		require.NoError(t, err)
+		require.Equal(t, "local changes", string(body))
+	})
 	t.Run("default_binary", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()

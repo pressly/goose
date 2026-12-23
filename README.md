@@ -129,6 +129,7 @@ Examples:
 
 Options:
 
+  -all  print all topics with goose docs
   -allow-missing
         applies missing (out-of-order) migrations
   -certfile string
@@ -155,6 +156,12 @@ Options:
   -version
         print version
 
+Offline help:
+    docs [TOPIC]         List topics or print one Markdown page
+    docs search QUERY    Show the first match in each topic
+    docs -all            Print all Markdown pages
+    skill [install]      Print the agent skill or install it in this project
+
 Commands:
     up                   Migrate the DB to the most recent version available
     up-by-one            Migrate the DB up by 1
@@ -179,6 +186,34 @@ See [drivers](#drivers) for driver-specific details.
 Commonly used commands:
 
 [create](#create)<span>&nbsp;•&nbsp;</span> [up](#up)<span>&nbsp;•&nbsp;</span> [up-to](#up-to)<span>&nbsp;•&nbsp;</span> [down](#down)<span>&nbsp;•&nbsp;</span> [down-to](#down-to)<span>&nbsp;•&nbsp;</span> [status](#status)<span>&nbsp;•&nbsp;</span> [version](#version)
+
+## Offline documentation
+
+The Goose binary includes Markdown pages and a skill for coding agents.
+These commands work without a network connection, a database, or an environment file.
+
+```shell
+goose docs
+goose docs migrations/sql
+goose docs search "concurrent index"
+goose docs -all
+goose skill
+```
+
+For agents that read project instructions, add this line to `AGENTS.md` or `CLAUDE.md`.
+
+```markdown
+Before you edit database migrations, run `goose skill` and follow the project conventions.
+```
+
+For agents that discover project skills, run `goose skill install` from the project root.
+It creates `.agents/skills/goose-migrations/SKILL.md` and refuses to overwrite an existing file.
+After a Goose upgrade, compare the installed copy with `goose skill` before you update it.
+
+The CLI uses the `github.com/pressly/goose/src/content` module from the `docs` branch.
+To update the embedded pages, run `go get github.com/pressly/goose/src/content@docs` from the Go module root.
+Review the new revision and commit the changes to `go.mod` and `go.sum`.
+Go builds need no website build.
 
 ## create
 
