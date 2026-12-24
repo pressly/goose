@@ -549,6 +549,35 @@ func TestNoVersioning(t *testing.T) {
 	})
 }
 
+func TestNoVersioningUpToDownToRespectVersion(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	t.Run("up_to", func(t *testing.T) {
+		p, _ := newProviderWithDB(t, goose.WithDisableVersioning(true))
+		res, err := p.UpTo(ctx, 2)
+		require.NoError(t, err)
+		require.Len(t, res, 2)
+		for _, r := range res {
+			require.LessOrEqual(t, r.Source.Version, int64(2))
+		}
+	})
+
+	t.Run("down_to", func(t *testing.T) {
+		p, _ := newProviderWithDB(t, goose.WithDisableVersioning(true))
+		res, err := p.Up(ctx)
+		require.NoError(t, err)
+		require.Len(t, res, 7)
+
+		res, err = p.DownTo(ctx, 5)
+		require.NoError(t, err)
+		require.Len(t, res, 2)
+		for _, r := range res {
+			require.Greater(t, r.Source.Version, int64(5))
+		}
+	})
+}
+
 func TestAllowMissing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
