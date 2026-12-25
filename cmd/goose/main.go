@@ -37,6 +37,7 @@ var (
 	certfile     = flags.String("certfile", "", "file path to root CA's certificates in pem format (only support on mysql)")
 	sequential   = flags.Bool("s", false, "use sequential numbering for new migrations")
 	allowMissing = flags.Bool("allow-missing", false, "applies missing (out-of-order) migrations")
+	fake         = flags.Bool("fake", false, "mark pending migrations as applied without running them (only valid with up)")
 	sslcert      = flags.String("ssl-cert", "", "file path to SSL certificates in pem format (only support on mysql)")
 	sslkey       = flags.String("ssl-key", "", "file path to SSL key in pem format (only support on mysql)")
 	noVersioning = flags.Bool("no-versioning", false, "apply migration commands with no versioning, in file order, from directory pointed to")
@@ -161,6 +162,9 @@ func main() {
 	}
 
 	driver, dbstring, command := args[0], args[1], args[2]
+	if *fake && command != "up" {
+		log.Fatal("-fake is only supported with the up command")
+	}
 
 	// The validate command does not need a database connection, so the driver
 	// and connection string are ignored when present.
@@ -194,6 +198,9 @@ func main() {
 	}
 	if *noVersioning {
 		options = append(options, goose.WithNoVersioning())
+	}
+	if *fake {
+		options = append(options, goose.WithFake())
 	}
 	if timeout != nil && *timeout != 0 {
 		var cancel context.CancelFunc

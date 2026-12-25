@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -12,6 +13,7 @@ type options struct {
 	allowMissing bool
 	applyUpByOne bool
 	noVersioning bool
+	fake         bool
 }
 
 type OptionsFunc func(o *options)
@@ -22,6 +24,11 @@ func WithAllowMissing() OptionsFunc {
 
 func WithNoVersioning() OptionsFunc {
 	return func(o *options) { o.noVersioning = true }
+}
+
+// WithFake marks migrations as applied without running them.
+func WithFake() OptionsFunc {
+	return func(o *options) { o.fake = true }
 }
 
 func WithNoColor(b bool) OptionsFunc {
@@ -42,6 +49,9 @@ func UpToContext(ctx context.Context, db *sql.DB, dir string, version int64, opt
 	option := &options{}
 	for _, f := range opts {
 		f(option)
+	}
+	if option.fake && option.noVersioning {
+		return fmt.Errorf("fake migrations cannot be used with no-versioning")
 	}
 	foundMigrations, err := CollectMigrations(dir, minVersion, version)
 	if err != nil {
@@ -107,7 +117,12 @@ func UpToContext(ctx context.Context, db *sql.DB, dir string, version int64, opt
 
 	var current int64
 	for _, m := range migrationsToApply {
-		if err := m.UpContext(ctx, db); err != nil {
+		if option.fake {
+			if err := insertOrDeleteVersionNoTx(ctx, db, m.Version, true); err != nil {
+				return err
+			}
+			log.Printf("OK   %s (fake)", filepath.Base(m.Source))
+		} else if err := m.UpContext(ctx, db); err != nil {
 			return err
 		}
 		if option.applyUpByOne {
