@@ -17,6 +17,7 @@ import (
 
 	"github.com/pressly/goose/v3"
 	"github.com/pressly/goose/v3/database"
+	"github.com/pressly/goose/v3/lock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -859,6 +860,95 @@ func TestPending(t *testing.T) {
 		t.Run("latest_version_minus_one", func(t *testing.T) {
 			run(t, int64(len(fsys)-1))
 		})
+	})
+}
+
+type countLocker struct {
+	locks int
+}
+
+var _ lock.Locker = (*countLocker)(nil)
+
+func (l *countLocker) Lock(context.Context, *sql.DB) error {
+	l.locks++
+	return nil
+}
+
+func (l *countLocker) Unlock(context.Context, *sql.DB) error {
+	return nil
+}
+
+func TestProviderUpTo(t *testing.T) {
+	t.Parallel()
+
+	t.Run("invalid_version_when_up_to_date", func(t *testing.T) {
+		ctx := context.Background()
+		p, _ := newProviderWithDB(t)
+
+		_, err := p.Up(ctx)
+		require.NoError(t, err)
+		hasPending, err := p.HasPending(ctx)
+		require.NoError(t, err)
+		require.False(t, hasPending)
+
+		_, err = p.UpTo(ctx, 0)
+		require.EqualError(t, err, "version must be greater than 0")
+		_, err = p.UpTo(ctx, -1)
+		require.EqualError(t, err, "version must be greater than 0")
+	})
+
+	t.Run("missing_migrations_respect_target", func(t *testing.T) {
+		ctx := context.Background()
+		p, _ := newProviderWithDB(t, goose.WithAllowOutofOrder(false))
+
+		// Apply versions 1, 3, 5 so that 2 and 4 are missing out-of-order migrations.
+		for _, v := range []int64{1, 3, 5} {
+			_, err := p.ApplyVersion(ctx, v, true)
+			require.NoError(t, err)
+		}
+
+		// Target 1 has no missing or pending migrations at or below it.
+		res, err := p.UpTo(ctx, 1)
+		require.NoError(t, err)
+		require.Empty(t, res)
+
+		// Target 3 only reports missing migration 2, not 4, and includes target 3 in the error.
+		_, err = p.UpTo(ctx, 3)
+		require.EqualError(t, err, "detected 1 missing (out-of-order) migration lower than database version (5), with target version (3): version 2")
+
+		// Target 4 reports both missing migrations 2 and 4 with target 4.
+		_, err = p.UpTo(ctx, 4)
+		require.EqualError(t, err, "detected 2 missing (out-of-order) migrations lower than database version (5), with target version (4): versions 2,4")
+
+		// Target 6 (above max DB version 5) also includes target 6.
+		_, err = p.UpTo(ctx, 6)
+		require.EqualError(t, err, "detected 2 missing (out-of-order) migrations lower than database version (5), with target version (6): versions 2,4")
+	})
+
+	t.Run("skips_lock_when_no_pending_below_target", func(t *testing.T) {
+		ctx := context.Background()
+		locker := &countLocker{}
+		p, _ := newProviderWithDB(t, goose.WithLocker(locker))
+
+		res, err := p.UpTo(ctx, 2)
+		require.NoError(t, err)
+		require.Len(t, res, 2)
+		require.Equal(t, 1, locker.locks)
+
+		// Versions 3..7 are still pending, but nothing <= 2 is pending.
+		hasPending, err := p.HasPending(ctx)
+		require.NoError(t, err)
+		require.True(t, hasPending)
+
+		res, err = p.UpTo(ctx, 2)
+		require.NoError(t, err)
+		require.Empty(t, res)
+		require.Equal(t, 1, locker.locks)
+
+		res, err = p.UpTo(ctx, 1)
+		require.NoError(t, err)
+		require.Empty(t, res)
+		require.Equal(t, 1, locker.locks)
 	})
 }
 
