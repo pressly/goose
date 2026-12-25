@@ -176,7 +176,7 @@ func (p *Provider) Status(ctx context.Context) ([]*MigrationStatus, error) {
 // Note, this method will not use a SessionLocker or Locker if one is configured. This allows
 // callers to check for pending migrations without blocking or being blocked by other operations.
 func (p *Provider) HasPending(ctx context.Context) (bool, error) {
-	return p.hasPending(ctx)
+	return p.hasPending(ctx, math.MaxInt64)
 }
 
 // GetVersions returns the max database version and the target version to migrate to.
@@ -297,7 +297,10 @@ func (p *Provider) UpByOne(ctx context.Context) (*MigrationResult, error) {
 // For example, if there are three new migrations (9,10,11) and the current database version is 8
 // with a requested version of 10, only versions 9,10 will be applied.
 func (p *Provider) UpTo(ctx context.Context, version int64) ([]*MigrationResult, error) {
-	hasPending, err := p.HasPending(ctx)
+	if version < 1 {
+		return nil, errInvalidVersion
+	}
+	hasPending, err := p.hasPending(ctx, version)
 	if err != nil {
 		return nil, err
 	}
@@ -550,7 +553,7 @@ func (p *Provider) getVersions(ctx context.Context) (current, target int64, retE
 	return current, target, nil
 }
 
-func (p *Provider) hasPending(ctx context.Context) (_ bool, retErr error) {
+func (p *Provider) hasPending(ctx context.Context, target int64) (_ bool, retErr error) {
 	conn, cleanup, err := p.initialize(ctx, false)
 	if err != nil {
 		return false, fmt.Errorf("failed to initialize: %w", err)
@@ -587,7 +590,7 @@ func (p *Provider) hasPending(ctx context.Context) (_ bool, retErr error) {
 	apply, err := versions.ResolveUp(
 		getVersionsFromMigrations(p.migrations),     // fsys versions
 		getVersionsFromListMigrations(dbMigrations), // db versions
-		math.MaxInt64,
+		target,
 		p.cfg.allowMissing,
 	)
 	if err != nil {
