@@ -627,3 +627,29 @@ func TestLongLine(t *testing.T) {
 	_, _, err = ParseSQLMigration(strings.NewReader("-- +goose Up\n"+tooLong), DirectionUp, debug)
 	require.Error(t, err)
 }
+
+func TestStatementBeginRejectsUnfinishedSQL(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		prefix    string
+		direction Direction
+	}{
+		{name: "up", prefix: "-- +goose Up\n", direction: DirectionUp},
+		{name: "down", prefix: "-- +goose Up\nSELECT 0;\n-- +goose Down\n", direction: DirectionDown},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			block := "-- +goose StatementBegin\nSELECT 2;\nSELECT 3;\n-- +goose StatementEnd\n"
+			t.Run("unfinished statement", func(t *testing.T) {
+				stmts, _, err := ParseSQLMigration(strings.NewReader(tc.prefix+"SELECT 1\n"+block), tc.direction, false)
+				require.ErrorContains(t, err, "missing semicolon")
+				require.Empty(t, stmts)
+			})
+			t.Run("terminated statement", func(t *testing.T) {
+				stmts, _, err := ParseSQLMigration(strings.NewReader(tc.prefix+"SELECT 1;\n"+block), tc.direction, false)
+				require.NoError(t, err)
+				require.Equal(t, []string{"SELECT 1;", "SELECT 2;\nSELECT 3;"}, stmts)
+			})
+		})
+	}
+}
