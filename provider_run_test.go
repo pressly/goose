@@ -569,11 +569,11 @@ func TestNoVersioningUpToDownToRespectVersion(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, res, 7)
 
-		res, err = p.DownTo(ctx, 5)
+		res, err = p.DownTo(ctx, 2)
 		require.NoError(t, err)
-		require.Len(t, res, 2)
-		for _, r := range res {
-			require.Greater(t, r.Source.Version, int64(5))
+		require.Len(t, res, 5)
+		for i, r := range res {
+			require.EqualValues(t, 7-i, r.Source.Version)
 		}
 	})
 }

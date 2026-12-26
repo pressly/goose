@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"maps"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -443,10 +444,11 @@ func (p *Provider) down(
 			last := p.migrations[len(p.migrations)-1]
 			downMigrations = []*Migration{last}
 		} else {
-			for _, m := range p.migrations {
-				if m.Version > version {
-					downMigrations = append(downMigrations, m)
+			for _, m := range slices.Backward(p.migrations) {
+				if m.Version <= version {
+					break
 				}
+				downMigrations = append(downMigrations, m)
 			}
 		}
 		return p.runMigrations(ctx, conn, downMigrations, sqlparser.DirectionDown, byOne)
