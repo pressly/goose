@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"maps"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -376,7 +377,11 @@ func (p *Provider) up(
 		if byOne {
 			return nil, errors.New("up-by-one not supported when versioning is disabled")
 		}
-		apply = p.migrations
+		for _, m := range p.migrations {
+			if m.Version <= version {
+				apply = append(apply, m)
+			}
+		}
 	} else {
 		// optimize(mf): Listing all migrations from the database isn't great.
 		//
@@ -439,7 +444,12 @@ func (p *Provider) down(
 			last := p.migrations[len(p.migrations)-1]
 			downMigrations = []*Migration{last}
 		} else {
-			downMigrations = p.migrations
+			for _, m := range slices.Backward(p.migrations) {
+				if m.Version <= version {
+					break
+				}
+				downMigrations = append(downMigrations, m)
+			}
 		}
 		return p.runMigrations(ctx, conn, downMigrations, sqlparser.DirectionDown, byOne)
 	}
