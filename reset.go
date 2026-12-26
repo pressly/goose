@@ -19,6 +19,9 @@ func ResetContext(ctx context.Context, db *sql.DB, dir string, opts ...OptionsFu
 	for _, f := range opts {
 		f(option)
 	}
+	if option.fake {
+		return errFakeOnlyUp
+	}
 	migrations, err := CollectMigrations(dir, minVersion, maxVersion)
 	if err != nil {
 		return fmt.Errorf("failed to collect migrations: %w", err)

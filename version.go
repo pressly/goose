@@ -18,6 +18,9 @@ func VersionContext(ctx context.Context, db *sql.DB, dir string, opts ...Options
 	for _, f := range opts {
 		f(option)
 	}
+	if option.fake {
+		return errFakeOnlyUp
+	}
 	if option.noVersioning {
 		var current int64
 		migrations, err := CollectMigrations(dir, minVersion, maxVersion)
