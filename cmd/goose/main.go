@@ -116,6 +116,13 @@ func main() {
 		*dir = envConfig.dir
 	}
 
+	if *fake {
+		switch args[0] {
+		case "init", "create", "fix", "env", "validate", "beta":
+			log.Fatal("-fake is only supported with the up command")
+		}
+	}
+
 	switch args[0] {
 	case "init":
 		if err := gooseInit(*dir); err != nil {

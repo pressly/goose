@@ -3,11 +3,14 @@ package goose
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
 )
+
+var errFakeOnlyUp = errors.New("fake migrations are only supported with up commands")
 
 type options struct {
 	allowMissing bool
@@ -26,7 +29,8 @@ func WithNoVersioning() OptionsFunc {
 	return func(o *options) { o.noVersioning = true }
 }
 
-// WithFake marks migrations as applied without running them.
+// WithFake marks migrations as applied without running them. It is only
+// supported by the up, up-to, and up-by-one commands in the legacy API.
 func WithFake() OptionsFunc {
 	return func(o *options) { o.fake = true }
 }

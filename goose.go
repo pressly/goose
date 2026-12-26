@@ -64,14 +64,26 @@ func RunWithOptionsContext(ctx context.Context, command string, db *sql.DB, dir 
 	return run(ctx, command, db, dir, args, options...)
 }
 
-func run(ctx context.Context, command string, db *sql.DB, dir string, args []string, options ...OptionsFunc) error {
+func run(ctx context.Context, command string, db *sql.DB, dir string, args []string, opts ...OptionsFunc) error {
+	// These commands do not otherwise consume migration options, so validate
+	// fake here before they can perform filesystem operations.
+	switch command {
+	case "create", "fix", "validate":
+		option := &options{}
+		for _, f := range opts {
+			f(option)
+		}
+		if option.fake {
+			return errFakeOnlyUp
+		}
+	}
 	switch command {
 	case "up":
-		if err := UpContext(ctx, db, dir, options...); err != nil {
+		if err := UpContext(ctx, db, dir, opts...); err != nil {
 			return err
 		}
 	case "up-by-one":
-		if err := UpByOneContext(ctx, db, dir, options...); err != nil {
+		if err := UpByOneContext(ctx, db, dir, opts...); err != nil {
 			return err
 		}
 	case "up-to":
@@ -83,7 +95,7 @@ func run(ctx context.Context, command string, db *sql.DB, dir string, args []str
 		if err != nil {
 			return fmt.Errorf("version must be a number (got '%s')", args[0])
 		}
-		if err := UpToContext(ctx, db, dir, version, options...); err != nil {
+		if err := UpToContext(ctx, db, dir, version, opts...); err != nil {
 			return err
 		}
 	case "create":
@@ -99,7 +111,7 @@ func run(ctx context.Context, command string, db *sql.DB, dir string, args []str
 			return err
 		}
 	case "down":
-		if err := DownContext(ctx, db, dir, options...); err != nil {
+		if err := DownContext(ctx, db, dir, opts...); err != nil {
 			return err
 		}
 	case "down-to":
@@ -111,7 +123,7 @@ func run(ctx context.Context, command string, db *sql.DB, dir string, args []str
 		if err != nil {
 			return fmt.Errorf("version must be a number (got '%s')", args[0])
 		}
-		if err := DownToContext(ctx, db, dir, version, options...); err != nil {
+		if err := DownToContext(ctx, db, dir, version, opts...); err != nil {
 			return err
 		}
 	case "fix":
@@ -119,19 +131,19 @@ func run(ctx context.Context, command string, db *sql.DB, dir string, args []str
 			return err
 		}
 	case "redo":
-		if err := RedoContext(ctx, db, dir, options...); err != nil {
+		if err := RedoContext(ctx, db, dir, opts...); err != nil {
 			return err
 		}
 	case "reset":
-		if err := ResetContext(ctx, db, dir, options...); err != nil {
+		if err := ResetContext(ctx, db, dir, opts...); err != nil {
 			return err
 		}
 	case "status":
-		if err := StatusContext(ctx, db, dir, options...); err != nil {
+		if err := StatusContext(ctx, db, dir, opts...); err != nil {
 			return err
 		}
 	case "version":
-		if err := VersionContext(ctx, db, dir, options...); err != nil {
+		if err := VersionContext(ctx, db, dir, opts...); err != nil {
 			return err
 		}
 	case "validate":

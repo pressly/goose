@@ -38,6 +38,17 @@ func TestLiteBinary(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "goose version: "+gooseTestBinaryVersion+"\n", out)
 	})
+	t.Run("fake_rejects_non_up_commands", func(t *testing.T) {
+		t.Parallel()
+		for _, args := range [][]string{{"init"}, {"create", "unexpected", "sql"}, {"fix"}, {"validate"}, {"env"}, {"beta", "drivers"}} {
+			dir := t.TempDir()
+			_, err := cli.run(append([]string{"-fake", "-dir=" + dir}, args...)...)
+			require.ErrorContains(t, err, "-fake is only supported with the up command", args)
+			entries, err := os.ReadDir(dir)
+			require.NoError(t, err)
+			require.Empty(t, entries)
+		}
+	})
 	t.Run("default_binary", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()

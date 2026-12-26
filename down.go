@@ -19,6 +19,9 @@ func DownContext(ctx context.Context, db *sql.DB, dir string, opts ...OptionsFun
 	for _, f := range opts {
 		f(option)
 	}
+	if option.fake {
+		return errFakeOnlyUp
+	}
 	migrations, err := CollectMigrations(dir, minVersion, maxVersion)
 	if err != nil {
 		return err
@@ -53,6 +56,9 @@ func DownToContext(ctx context.Context, db *sql.DB, dir string, version int64, o
 	option := &options{}
 	for _, f := range opts {
 		f(option)
+	}
+	if option.fake {
+		return errFakeOnlyUp
 	}
 	migrations, err := CollectMigrations(dir, minVersion, maxVersion)
 	if err != nil {
