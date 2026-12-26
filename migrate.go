@@ -349,13 +349,16 @@ func collectGoMigrations(
 	var (
 		migrations Migrations
 	)
+	// Each run updates Next, Previous and noVersioning. Keep those changes
+	// local to the collected migrations, out of the global registry.
 	if len(sources) > 0 {
 		for _, s := range sources {
 			// Record the file path before looking up the registered migration by version.
 			check.Add(s.version, s.fullpath)
 			migration, ok := registeredGoMigrations[s.version]
 			if ok {
-				migrations = append(migrations, migration)
+				m := *migration
+				migrations = append(migrations, &m)
 			} else {
 				// TODO(mf): something that bothers me about this implementation is it will be
 				// lazily evaluated and the error will only be raised if the user tries to run the
@@ -383,7 +386,8 @@ func collectGoMigrations(
 			}
 			if versionFilter(v, current, target) {
 				check.Add(v, migration.Source)
-				migrations = append(migrations, migration)
+				m := *migration
+				migrations = append(migrations, &m)
 			}
 		}
 	}
