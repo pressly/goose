@@ -13,6 +13,30 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+func TestGoMigrationVersioningPerRun(t *testing.T) {
+	require.NoError(t, goose.SetDialect("sqlite3"))
+
+	for _, tt := range []struct{ name, dir string }{
+		{"with_files", "testdata"},
+		{"registry_only", t.TempDir()},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			first, err := sql.Open("sqlite", ":memory:")
+			require.NoError(t, err)
+			defer first.Close()
+			require.NoError(t, goose.UpByOne(first, tt.dir, goose.WithNoVersioning()))
+
+			second, err := sql.Open("sqlite", ":memory:")
+			require.NoError(t, err)
+			defer second.Close()
+			require.NoError(t, goose.UpByOne(second, tt.dir))
+			version, err := goose.GetDBVersion(second)
+			require.NoError(t, err)
+			require.EqualValues(t, 1, version)
+		})
+	}
+}
+
 func TestGoMigrationByOne(t *testing.T) {
 	t.Parallel()
 
