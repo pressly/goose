@@ -653,3 +653,63 @@ func TestStatementBeginRejectsUnfinishedSQL(t *testing.T) {
 		})
 	}
 }
+
+func TestStatementBeginAcceptsCommentOnlyPrefix(t *testing.T) {
+	t.Parallel()
+	directions := []struct {
+		name      string
+		prefix    string
+		direction Direction
+	}{
+		{"up", "-- +goose Up\n", DirectionUp},
+		{"down", "-- +goose Up\nSELECT 0;\n-- +goose Down\n", DirectionDown},
+	}
+	const block = "-- +goose StatementBegin\nSELECT 2;\nSELECT 3;\n-- +goose StatementEnd\n"
+	const query = "SELECT 2;\nSELECT 3;"
+	for _, dir := range directions {
+		t.Run(dir.name, func(t *testing.T) {
+			for _, prior := range []struct {
+				name, sql string
+				want      []string
+			}{
+				{"after direction", "", nil},
+				{"after normal statement", "SELECT 1;\n", []string{"SELECT 1;"}},
+				{"after explicit block", "-- +goose StatementBegin\nSELECT 1;\n-- +goose StatementEnd\n", []string{"SELECT 1;"}},
+			} {
+				t.Run(prior.name, func(t *testing.T) {
+					for _, tc := range []struct {
+						name, comments, want string
+					}{
+						{"line comment", "-- note\n", query},
+						{"whitespace then line comment", "\t  \n-- note\n", "-- note\n" + query},
+						{"whitespace then semicolon comment", "\t  \n-- note;\n", "-- note;\n" + query},
+						{"multiple line comments", " \n-- first\n\t -- second\n", "-- first\n\t -- second\n" + query},
+						{"block comment", "/* note */\n", "/* note */\n" + query},
+						{"multiline block then line comment", "/* first\nsecond */\n-- note\n", "/* first\nsecond */\n-- note\n" + query},
+						{"adjacent block comments", "/* one */ /* two */\n", "/* one */ /* two */\n" + query},
+					} {
+						t.Run(tc.name, func(t *testing.T) {
+							got, _, err := ParseSQLMigration(strings.NewReader(dir.prefix+prior.sql+tc.comments+block), dir.direction, false)
+							require.NoError(t, err)
+							want := append(append([]string(nil), prior.want...), tc.want)
+							require.Equal(t, want, got)
+						})
+					}
+				})
+			}
+			for _, bad := range []string{
+				"\t \n-- note\nSELECT 1\n",
+				"/* note */ SELECT 1\n",
+				"/* unclosed\n",
+				"/*! SELECT 1 */\n",
+				"/*M! SELECT 1 */\n",
+			} {
+				t.Run(bad, func(t *testing.T) {
+					got, _, err := ParseSQLMigration(strings.NewReader(dir.prefix+bad+block), dir.direction, false)
+					require.ErrorContains(t, err, "missing semicolon")
+					require.Empty(t, got)
+				})
+			}
+		})
+	}
+}
