@@ -152,8 +152,14 @@ func ParseSQLMigration(r io.Reader, direction Direction, debug bool) (stmts []st
 			case annotationStatementBegin:
 				switch stateMachine.get() {
 				case gooseUp, gooseStatementEndUp:
+					if bufferRemaining := strings.TrimSpace(buf.String()); hasPendingSQL(bufferRemaining) {
+						return nil, false, missingSemicolonError(stateMachine.state, direction, bufferRemaining)
+					}
 					stateMachine.set(gooseStatementBeginUp)
 				case gooseDown, gooseStatementEndDown:
+					if bufferRemaining := strings.TrimSpace(buf.String()); hasPendingSQL(bufferRemaining) {
+						return nil, false, missingSemicolonError(stateMachine.state, direction, bufferRemaining)
+					}
 					stateMachine.set(gooseStatementBeginDown)
 				default:
 					return nil, false, fmt.Errorf("'-- +goose StatementBegin' must be defined after '-- +goose Up' or '-- +goose Down' annotation, stateMachine=%d, see https://github.com/pressly/goose#sql-migrations", stateMachine.state)
@@ -339,6 +345,32 @@ func extractAnnotation(line string) (annotation, error) {
 	}
 
 	return "", fmt.Errorf("%q not supported: %w", cmd, errInvalidAnnotation)
+}
+
+// hasPendingSQL determines whether the text before StatementBegin contains
+// more than whitespace and ordinary SQL comments. Leave the buffer intact:
+// comments that used to precede a statement should still be attached to it.
+// Treat ambiguous or unterminated block comments and executable MySQL/MariaDB
+// comments conservatively rather than skipping potential SQL.
+func hasPendingSQL(s string) bool {
+	for {
+		s = strings.TrimSpace(s)
+		switch {
+		case s == "":
+			return false
+		case strings.HasPrefix(s, "--"):
+			_, s, _ = strings.Cut(s, "\n")
+		case strings.HasPrefix(s, "/*"):
+			comment, rest, closed := strings.Cut(s[2:], "*/")
+			if !closed || strings.Contains(comment, "/*") || strings.HasPrefix(comment, "!") ||
+				strings.HasPrefix(comment, "M!") || strings.HasPrefix(comment, "m!") {
+				return true
+			}
+			s = rest
+		default:
+			return true
+		}
+	}
 }
 
 func missingSemicolonError(state parserState, direction Direction, s string) error {
