@@ -1,8 +1,25 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestValidateDirectoryWithGlobCharacters(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "migrations[local]")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	migration := filepath.Join(dir, "00001_init.sql")
+	if err := os.WriteFile(migration, []byte("-- +goose Up\nSELECT 1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := printValidate(dir, false); err == nil || !strings.Contains(err.Error(), "missing semicolon") {
+		t.Fatalf("expected a missing semicolon error for %s, got %v", migration, err)
+	}
+}
 
 func TestFirstNonEmpty(t *testing.T) {
 	tests := []struct {
