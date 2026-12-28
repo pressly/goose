@@ -191,7 +191,7 @@ func ParseSQLMigration(r io.Reader, direction Direction, debug bool) (stmts []st
 		// All other comments in the file are ignored.
 		if buf.Len() == 0 {
 			// This check ensures leading comments and empty lines prior to a statement are ignored.
-			if strings.HasPrefix(strings.TrimSpace(line), "--") || line == "" {
+			if trimmed := strings.TrimSpace(line); trimmed == "" || strings.HasPrefix(trimmed, "--") {
 				stateMachine.print("ignore comment")
 				continue
 			}

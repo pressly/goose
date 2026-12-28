@@ -627,3 +627,19 @@ func TestLongLine(t *testing.T) {
 	_, _, err = ParseSQLMigration(strings.NewReader("-- +goose Up\n"+tooLong), DirectionUp, debug)
 	require.Error(t, err)
 }
+
+func TestWhitespaceOnlyLineBeforeComment(t *testing.T) {
+	t.Parallel()
+
+	// A line with only spaces or tabs is ignored like an empty line. It used to
+	// start a statement, so the comment after it was an unfinished SQL query.
+	for _, blank := range []string{"", "  ", "\t"} {
+		sql := "-- +goose Up\nSELECT 1;\n" + blank + "\n-- comment\n-- +goose Down\nSELECT 2;\n" + blank + "\n-- comment\n"
+		up, _, err := ParseSQLMigration(strings.NewReader(sql), DirectionUp, debug)
+		require.NoError(t, err)
+		require.Equal(t, []string{"SELECT 1;"}, up)
+		down, _, err := ParseSQLMigration(strings.NewReader(sql), DirectionDown, debug)
+		require.NoError(t, err)
+		require.Equal(t, []string{"SELECT 2;"}, down)
+	}
+}

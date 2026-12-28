@@ -29,6 +29,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   apply it unless versioning was disabled. The legacy API already returns this error.
 - Duplicate migration versions return an error instead of a panic, and `goose validate` reports
   them (#1203)
+- A line with only spaces or tabs before a comment in a SQL migration no longer fails with "missing
+  semicolon"
 
 ### Removed
 
