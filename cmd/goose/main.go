@@ -393,29 +393,30 @@ func gatherFilenames(filename string) ([]string, error) {
 	}
 	var filenames []string
 	if stat.IsDir() {
-		for _, pattern := range []string{"*.sql", "*.go"} {
-			files, err := filepath.Glob(filepath.Join(filename, pattern))
-			if err != nil {
-				return nil, err
+		entries, err := os.ReadDir(filename)
+		if err != nil {
+			return nil, err
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			ext := filepath.Ext(name)
+			if (ext != ".sql" && ext != ".go") || strings.HasSuffix(name, "_test.go") {
+				continue
 			}
-			for _, file := range files {
-				if strings.HasSuffix(file, "_test.go") {
+			file := filepath.Join(filename, name)
+			// Skip Go files without a valid version prefix, such as helpers.go, like the
+			// migration collectors do. SQL files without a valid version stay an error.
+			if ext == ".go" {
+				if _, err := goose.NumericComponent(file); err != nil {
+					// A file that registers a migration in init is not a helper: goose takes the
+					// version of that migration from the filename.
+					if registersByFilename(file) {
+						return nil, fmt.Errorf("failed to get version from file %q: %w: the file registers a Go migration, so its name must start with a version and an underscore, such as 00002_users.go", file, err)
+					}
 					continue
 				}
-				// Skip Go files without a valid version prefix, such as helpers.go, like the
-				// migration collectors do. SQL files without a valid version stay an error.
-				if filepath.Ext(file) == ".go" {
-					if _, err := goose.NumericComponent(file); err != nil {
-						// A file that registers a migration in init is not a helper: goose takes the
-						// version of that migration from the filename.
-						if registersByFilename(file) {
-							return nil, fmt.Errorf("failed to get version from file %q: %w: the file registers a Go migration, so its name must start with a version and an underscore, such as 00002_users.go", file, err)
-						}
-						continue
-					}
-				}
-				filenames = append(filenames, file)
 			}
+			filenames = append(filenames, file)
 		}
 	} else {
 		filenames = append(filenames, filename)
