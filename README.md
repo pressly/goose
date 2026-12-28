@@ -455,6 +455,45 @@ func main() {
 Note that we pass `"migrations"` as directory argument in `Up` because embedding saves directory
 structure.
 
+If your application already manages a `*sql.DB` and wants to use `goose.NewProvider`, root the
+embedded filesystem at the `migrations` directory with `fs.Sub` so the provider finds files such
+as `migrations/00001_create_users.sql`:
+
+```go
+package app
+
+import (
+    "context"
+    "database/sql"
+    "embed"
+    "io/fs"
+
+    "github.com/pressly/goose/v3"
+)
+
+//go:embed migrations/*.sql
+var embedded embed.FS
+
+func migrate(ctx context.Context, db *sql.DB) error {
+    fsys, err := fs.Sub(embedded, "migrations")
+    if err != nil {
+        return err
+    }
+
+    provider, err := goose.NewProvider(goose.DialectPostgres, db, fsys)
+    if err != nil {
+        return err
+    }
+
+    if _, err := provider.Up(ctx); err != nil {
+        return err
+    }
+    return nil
+}
+```
+
+See [provider options](./provider_options.go) for further configuration.
+
 ## Go Migrations
 
 1. Create your own goose binary, see [example](./examples/go-migrations)
