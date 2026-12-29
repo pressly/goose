@@ -93,6 +93,30 @@ func TestProviderRun(t *testing.T) {
 		assertResult(t, res[5], newSource(goose.TypeSQL, "00002_posts_table.sql", 2), "down", false)
 		assertResult(t, res[6], newSource(goose.TypeSQL, "00001_users_table.sql", 1), "down", false)
 	})
+	t.Run("down_with_excluded_older_version", func(t *testing.T) {
+		ctx := t.Context()
+		p, db := newProviderWithDB(t)
+		t.Cleanup(func() { require.NoError(t, db.Close()) })
+		_, err := p.UpTo(ctx, 2)
+		require.NoError(t, err)
+
+		p, err = goose.NewProvider(goose.DialectSQLite3, db, newFsys(), goose.WithExcludeVersions([]int64{1}))
+		require.NoError(t, err)
+
+		// DownTo needs both files and must fail before rolling back version 2.
+		_, err = p.DownTo(ctx, 0)
+		require.ErrorIs(t, err, goose.ErrVersionNotFound)
+		require.True(t, tableExists(t, db, "posts"))
+
+		// Down only needs the most recently applied migration.
+		res, err := p.Down(ctx)
+		require.NoError(t, err)
+		require.EqualValues(t, 2, res.Source.Version)
+		require.False(t, tableExists(t, db, "posts"))
+		require.True(t, tableExists(t, db, "users"))
+		_, err = p.Down(ctx)
+		require.ErrorIs(t, err, goose.ErrVersionNotFound)
+	})
 	t.Run("up_and_down_by_one", func(t *testing.T) {
 		ctx := context.Background()
 		p, _ := newProviderWithDB(t)

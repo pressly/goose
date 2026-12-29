@@ -469,6 +469,9 @@ func (p *Provider) down(
 			return nil, err
 		}
 		apply = append(apply, m)
+		if byOne {
+			break
+		}
 	}
 	return p.runMigrations(ctx, conn, apply, sqlparser.DirectionDown, byOne)
 }
