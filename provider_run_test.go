@@ -373,6 +373,39 @@ INSERT INTO owners (owner_name) VALUES ('seed-user-3');
 	})
 }
 
+func TestProviderIsolateDDLGoTx(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := newDB(t)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	m := goose.NewGoMigration(1,
+		&goose.GoFunc{RunTx: newTxFn("CREATE TABLE users (id INTEGER PRIMARY KEY)")},
+		&goose.GoFunc{RunTx: newTxFn("DROP TABLE users")},
+	)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, nil,
+		goose.WithIsolateDDL(true),
+		goose.WithGoMigrations(m),
+	)
+	require.NoError(t, err)
+
+	_, err = p.Up(ctx)
+	require.NoError(t, err)
+	require.True(t, tableExists(t, db, "users"))
+
+	_, err = p.Down(ctx)
+	require.NoError(t, err)
+	require.False(t, tableExists(t, db, "users"))
+
+	// A failed callback must not advance the version.
+	_, err = db.ExecContext(ctx, "CREATE TABLE users (id INTEGER PRIMARY KEY)")
+	require.NoError(t, err)
+	_, err = p.Up(ctx)
+	require.ErrorContains(t, err, "already exists")
+	version, err := p.GetDBVersion(ctx)
+	require.NoError(t, err)
+	require.Zero(t, version)
+}
+
 func TestConcurrentProvider(t *testing.T) {
 	t.Parallel()
 
