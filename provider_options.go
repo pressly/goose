@@ -116,7 +116,8 @@ func WithLocker(locker lock.Locker) ProviderOption {
 }
 
 // WithExcludeNames excludes the given file name from the list of migrations. If called multiple
-// times, the list of excludes is merged.
+// times, the list of excludes is merged. A registered Go migration is excluded if the base name of
+// its source file matches.
 func WithExcludeNames(excludes []string) ProviderOption {
 	return configFunc(func(c *config) error {
 		for _, name := range excludes {
@@ -129,8 +130,8 @@ func WithExcludeNames(excludes []string) ProviderOption {
 	})
 }
 
-// WithExcludeVersions excludes the given versions from the list of migrations. If called multiple
-// times, the list of excludes is merged.
+// WithExcludeVersions excludes the given versions from the list of migrations, including
+// registered Go migrations. If called multiple times, the list of excludes is merged.
 func WithExcludeVersions(versions []int64) ProviderOption {
 	return configFunc(func(c *config) error {
 		for _, version := range versions {

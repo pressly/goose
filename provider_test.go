@@ -81,6 +81,69 @@ func TestProviderSQLMigrationOrder(t *testing.T) {
 	}
 }
 
+func TestProviderExcludeGoMigrations(t *testing.T) {
+	// Not parallel because some subtests modify global state.
+	fsys := fstest.MapFS{
+		"00001_foo.sql": {Data: []byte(migration1)},
+		"00002_bar.go":  {Data: []byte(`package migrations`)},
+		"00003_baz.sql": {Data: []byte(migration3)},
+	}
+	assertSQLOnly := func(t *testing.T, p *goose.Provider) {
+		t.Helper()
+		sources := p.ListSources()
+		require.Len(t, sources, 2)
+		require.Equal(t, newSource(goose.TypeSQL, "00001_foo.sql", 1), sources[0])
+		require.Equal(t, newSource(goose.TypeSQL, "00003_baz.sql", 3), sources[1])
+	}
+	t.Run("provider_registered_exclude_versions", func(t *testing.T) {
+		p, err := goose.NewProvider(goose.DialectSQLite3, newDB(t), fsys,
+			goose.WithDisableGlobalRegistry(true),
+			goose.WithGoMigrations(goose.NewGoMigration(2, nil, nil)),
+			goose.WithExcludeVersions([]int64{2}),
+		)
+		require.NoError(t, err)
+		assertSQLOnly(t, p)
+	})
+	t.Run("provider_registered_exclude_other_version", func(t *testing.T) {
+		p, err := goose.NewProvider(goose.DialectSQLite3, newDB(t), fsys,
+			goose.WithDisableGlobalRegistry(true),
+			goose.WithGoMigrations(goose.NewGoMigration(2, nil, nil)),
+			goose.WithExcludeVersions([]int64{3}),
+		)
+		require.NoError(t, err)
+		sources := p.ListSources()
+		require.Len(t, sources, 2)
+		require.Equal(t, newSource(goose.TypeSQL, "00001_foo.sql", 1), sources[0])
+		require.Equal(t, newSource(goose.TypeGo, "00002_bar.go", 2), sources[1])
+	})
+	t.Run("global_registered_exclude_versions", func(t *testing.T) {
+		t.Cleanup(goose.ResetGlobalMigrations)
+		m := goose.NewGoMigration(2, nil, nil)
+		m.Source = "00002_bar.go"
+		require.NoError(t, goose.SetGlobalMigrations(m))
+		p, err := goose.NewProvider(goose.DialectSQLite3, newDB(t), fsys,
+			goose.WithExcludeVersions([]int64{2}),
+		)
+		require.NoError(t, err)
+		assertSQLOnly(t, p)
+		// The exclude applies to that provider only, the global registry is unchanged.
+		p, err = goose.NewProvider(goose.DialectSQLite3, newDB(t), fsys)
+		require.NoError(t, err)
+		require.Len(t, p.ListSources(), 3)
+	})
+	t.Run("global_registered_exclude_names", func(t *testing.T) {
+		t.Cleanup(goose.ResetGlobalMigrations)
+		m := goose.NewGoMigration(2, nil, nil)
+		m.Source = "00002_bar.go"
+		require.NoError(t, goose.SetGlobalMigrations(m))
+		p, err := goose.NewProvider(goose.DialectSQLite3, newDB(t), fsys,
+			goose.WithExcludeNames([]string{"00002_bar.go"}),
+		)
+		require.NoError(t, err)
+		assertSQLOnly(t, p)
+	})
+}
+
 var (
 	migration1 = `
 -- +goose Up
