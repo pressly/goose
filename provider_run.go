@@ -220,6 +220,18 @@ func (p *Provider) runIndividually(
 	}
 	switch m.Type {
 	case TypeGo:
+		if useTx {
+			// WithIsolateDDL still needs a transaction for a RunTx callback.
+			// Commit it before writing the version on the same connection.
+			if !isEmpty(m, direction) {
+				if err := beginTx(ctx, conn, func(tx *sql.Tx) error {
+					return p.runMigration(ctx, tx, m, direction)
+				}); err != nil {
+					return err
+				}
+			}
+			return p.maybeInsertOrDelete(ctx, conn, m.Version, direction)
+		}
 		// Note, we are using *sql.DB instead of *sql.Conn because it's the Go migration contract.
 		// This may be a deadlock scenario if max open connections is set to 1 AND a lock is
 		// acquired on the database. In this case, the migration will block forever unable to
