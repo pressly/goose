@@ -123,6 +123,9 @@ func newProvider(
 	if err != nil {
 		return nil, err
 	}
+	// The excludes apply to registered Go migrations too, not only to files in the filesystem.
+	cfg.registered = excludeRegistered(cfg.registered, cfg.excludePaths, cfg.excludeVersions)
+	global = excludeRegistered(global, cfg.excludePaths, cfg.excludeVersions)
 	versionToGoMigration := make(map[int64]*Migration)
 	// Add user-registered Go migrations from the provider.
 	maps.Copy(versionToGoMigration, cfg.registered)

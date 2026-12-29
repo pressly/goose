@@ -170,6 +170,23 @@ func merge(sources *fileSources, registered map[int64]*Migration) ([]*Migration,
 	return migrations, nil
 }
 
+// excludeRegistered returns the registered Go migrations without the ones that match an exclude,
+// by version or by the base name of the source file. It does not modify registered.
+func excludeRegistered(
+	registered map[int64]*Migration,
+	excludePaths map[string]bool,
+	excludeVersions map[int64]bool,
+) map[int64]*Migration {
+	out := make(map[int64]*Migration, len(registered))
+	for version, m := range registered {
+		if excludeVersions[version] || (m.Source != "" && excludePaths[filepath.Base(m.Source)]) {
+			continue
+		}
+		out[version] = m
+	}
+	return out
+}
+
 func unregisteredError(unregistered []string) error {
 	const (
 		hintURL = "https://github.com/pressly/goose/tree/master/examples/go-migrations"
