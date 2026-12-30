@@ -776,6 +776,79 @@ func TestCustomStoreTableExists(t *testing.T) {
 	}
 }
 
+func TestProviderSparseVersions(t *testing.T) {
+	t.Parallel()
+	const timestamp int64 = 20261201090000
+	ctx := t.Context()
+	db := newDB(t)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, nil,
+		goose.WithDisableGlobalRegistry(true),
+		goose.WithAllowOutofOrder(true),
+		goose.WithGoMigrations(
+			goose.NewGoMigration(40, nil, nil),
+			goose.NewGoMigration(10, nil, nil),
+			goose.NewGoMigration(timestamp, nil, nil),
+		),
+	)
+	require.NoError(t, err)
+	for _, version := range []int64{1, 39, timestamp + 1} {
+		_, err := p.ApplyVersion(ctx, version, true)
+		require.ErrorIs(t, err, goose.ErrVersionNotFound)
+	}
+
+	_, err = p.ApplyVersion(ctx, 40, true)
+	require.NoError(t, err)
+	first, err := p.UpByOne(ctx)
+	require.NoError(t, err)
+	require.Equal(t, int64(10), first.Source.Version)
+	rest, err := p.Up(ctx)
+	require.NoError(t, err)
+	require.Len(t, rest, 1)
+	require.Equal(t, timestamp, rest[0].Source.Version)
+
+	rolledBack, err := p.DownTo(ctx, 0)
+	require.NoError(t, err)
+	require.Len(t, rolledBack, 3)
+	for i, version := range []int64{timestamp, 10, 40} {
+		require.Equal(t, version, rolledBack[i].Source.Version)
+	}
+}
+
+func BenchmarkProviderUpByOne(b *testing.B) {
+	for _, n := range []int{16, 256, 2048, 8192} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			db, err := sql.Open("sqlite", ":memory:")
+			require.NoError(b, err)
+			b.Cleanup(func() { require.NoError(b, db.Close()) })
+			db.SetMaxOpenConns(1)
+
+			migrations := make([]*goose.Migration, n)
+			for i := range migrations {
+				migrations[i] = goose.NewGoMigration(int64(i+1), nil, nil)
+			}
+			p, err := goose.NewProvider(goose.DialectSQLite3, db, nil,
+				goose.WithDisableGlobalRegistry(true), goose.WithGoMigrations(migrations...),
+			)
+			require.NoError(b, err)
+			ctx := b.Context()
+			_, err = p.HasPending(ctx)
+			require.NoError(b, err)
+
+			// Roll back the first migration to keep the pending set identical on each iteration.
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := p.UpByOne(ctx); err != nil {
+					b.Fatal(err)
+				}
+				if _, err := p.Down(ctx); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 func TestProviderApply(t *testing.T) {
 	t.Parallel()
 

@@ -406,6 +406,11 @@ func (p *Provider) up(
 		if err != nil {
 			return nil, err
 		}
+		// ResolveUp must check the entire history, but UpByOne only needs the first result.
+		if byOne && len(pending) > 1 {
+			pending = pending[:1]
+		}
+		apply = make([]*Migration, 0, len(pending))
 		for _, v := range pending {
 			m, err := p.getMigration(v)
 			if err != nil {
