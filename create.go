@@ -26,6 +26,20 @@ func SetSequential(s bool) {
 
 // Create writes a new blank migration file.
 func CreateWithTemplate(db *sql.DB, dir string, tmpl *template.Template, name, migrationType string) error {
+	// The name becomes part of the filename and, for Go migrations, of the
+	// up/down function names. A name with no letters or digits leaves an
+	// empty filename part, and one starting with a digit makes the Go
+	// template generate functions like up2faTable, which do not compile.
+	// Reject both before creating a file the user then has to delete.
+	if snakeCase(name) == "" {
+		return fmt.Errorf("migration name %q must contain a letter or digit", name)
+	}
+	if migrationType == "go" {
+		if camel := camelCase(name); camel == "" || (camel[0] >= '0' && camel[0] <= '9') {
+			return fmt.Errorf("migration name %q must start with a letter for a Go migration", name)
+		}
+	}
+
 	version := time.Now().UTC().Format(timestampFormat)
 
 	if sequential {
