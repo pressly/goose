@@ -413,12 +413,14 @@ func (p *Provider) tryEnsureVersionTable(ctx context.Context, conn *sql.Conn) er
 // getMigration returns the migration for the given version. If no migration is found, then
 // ErrVersionNotFound is returned.
 func (p *Provider) getMigration(version int64) (*Migration, error) {
-	for _, m := range p.migrations {
-		if m.Version == version {
-			return m, nil
-		}
+	// merge sorts all SQL and Go migrations by version when constructing the provider.
+	i, found := slices.BinarySearchFunc(p.migrations, version, func(m *Migration, v int64) int {
+		return cmp.Compare(m.Version, v)
+	})
+	if !found {
+		return nil, ErrVersionNotFound
 	}
-	return nil, ErrVersionNotFound
+	return p.migrations[i], nil
 }
 
 // useTx is a helper function that returns true if the migration should be run in a transaction. It
