@@ -70,3 +70,29 @@ func TestCreateDuplicateFile(t *testing.T) {
 		t.Fatalf("want os.ErrExist, got %v", err)
 	}
 }
+
+func TestCreateRejectsNameWithoutValidIdentifier(t *testing.T) {
+	for _, tc := range []struct{ name, migrationType string }{
+		{"2fa_table", "go"},
+		{"2024_backfill", "go"},
+		{"!!!", "sql"},
+		{"", "go"},
+	} {
+		dir := t.TempDir()
+		if err := Create(nil, dir, tc.name, tc.migrationType); err == nil {
+			t.Errorf("Create(%q, %q) succeeded, want error", tc.name, tc.migrationType)
+		}
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(files) != 0 {
+			t.Errorf("Create(%q, %q) left file %s behind", tc.name, tc.migrationType, files[0].Name())
+		}
+	}
+	// A digit later in the name is fine: upAdd2fa is a valid identifier.
+	dir := t.TempDir()
+	if err := Create(nil, dir, "add_2fa", "go"); err != nil {
+		t.Fatalf("Create(add_2fa, go) failed: %v", err)
+	}
+}
