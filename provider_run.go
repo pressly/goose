@@ -283,7 +283,7 @@ func (p *Provider) initialize(ctx context.Context, useLocker bool) (*sql.Conn, f
 	}
 	// cleanup is a function that cleans up the connection, and optionally, the lock.
 	cleanup := func() error {
-		p.mu.Unlock()
+		defer p.mu.Unlock()
 		return conn.Close()
 	}
 
@@ -298,7 +298,7 @@ func (p *Provider) initialize(ctx context.Context, useLocker bool) (*sql.Conn, f
 			// A lock was acquired, so we need to unlock the session when we're done. This is done
 			// by returning a cleanup function that unlocks the session and closes the connection.
 			cleanup = func() error {
-				p.mu.Unlock()
+				defer p.mu.Unlock()
 				// Use a detached context to unlock the session. This is because the context passed
 				// to SessionLock may have been canceled, and we don't want to cancel the unlock.
 				return multierr.Append(
@@ -315,7 +315,7 @@ func (p *Provider) initialize(ctx context.Context, useLocker bool) (*sql.Conn, f
 			}
 			// A lock was acquired, so we need to unlock when we're done.
 			cleanup = func() error {
-				p.mu.Unlock()
+				defer p.mu.Unlock()
 				// Use a detached context to unlock. This is because the context passed to Lock may
 				// have been canceled, and we don't want to cancel the unlock.
 				return multierr.Append(

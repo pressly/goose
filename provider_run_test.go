@@ -12,11 +12,14 @@ import (
 	"reflect"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/pressly/goose/v3"
 	"github.com/pressly/goose/v3/database"
+	"github.com/pressly/goose/v3/lock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -466,6 +469,179 @@ func TestConcurrentProvider(t *testing.T) {
 		// Ensure the valid result is correct.
 		require.Equal(t, len(valid[0]), maxVersion)
 	})
+}
+
+func TestConcurrentProviderLockCleanup(t *testing.T) {
+	t.Parallel()
+
+	t.Run("session_locker", func(t *testing.T) {
+		t.Parallel()
+		locker := &blockingSessionLocker{blockingLockState: newBlockingLockState()}
+		p, _ := newProviderWithDB(t, goose.WithSessionLocker(locker))
+		runConcurrentLockCleanupTest(t, p, &locker.blockingLockState)
+	})
+
+	t.Run("locker", func(t *testing.T) {
+		t.Parallel()
+		locker := &blockingLocker{blockingLockState: newBlockingLockState()}
+		p, _ := newProviderWithDB(t, goose.WithLocker(locker))
+		runConcurrentLockCleanupTest(t, p, &locker.blockingLockState)
+	})
+
+	t.Run("serialized_session_locker_access", func(t *testing.T) {
+		t.Parallel()
+		locker := &unsyncSessionLocker{}
+		p, _ := newProviderWithDB(t, goose.WithSessionLocker(locker))
+		maxVersion := len(p.ListSources())
+
+		errCh := make(chan error, maxVersion)
+		var wg sync.WaitGroup
+		for range maxVersion {
+			wg.Go(func() {
+				_, err := p.UpByOne(context.Background())
+				errCh <- err
+			})
+		}
+		wg.Wait()
+		close(errCh)
+
+		for err := range errCh {
+			require.NoError(t, err)
+		}
+		require.False(t, locker.held)
+	})
+}
+
+type blockingLockState struct {
+	held          atomic.Bool
+	overlapped    atomic.Bool
+	unlockStarted chan struct{}
+	allowUnlock   chan struct{}
+	unlockOnce    sync.Once
+}
+
+func newBlockingLockState() blockingLockState {
+	return blockingLockState{
+		unlockStarted: make(chan struct{}),
+		allowUnlock:   make(chan struct{}),
+	}
+}
+
+func (s *blockingLockState) acquire() error {
+	if !s.held.CompareAndSwap(false, true) {
+		s.overlapped.Store(true)
+		return errors.New("lock already held")
+	}
+	return nil
+}
+
+func (s *blockingLockState) release() error {
+	// Pause the first unlock call so a second concurrent Provider operation
+	// attempts to acquire the lock while the first unlock is still in flight.
+	first := false
+	s.unlockOnce.Do(func() {
+		first = true
+		close(s.unlockStarted)
+	})
+	if first {
+		<-s.allowUnlock
+	}
+	if !s.held.CompareAndSwap(true, false) {
+		return errors.New("lock not held")
+	}
+	return nil
+}
+
+var _ lock.SessionLocker = (*blockingSessionLocker)(nil)
+
+type blockingSessionLocker struct {
+	blockingLockState
+}
+
+func (l *blockingSessionLocker) SessionLock(context.Context, *sql.Conn) error {
+	return l.acquire()
+}
+
+func (l *blockingSessionLocker) SessionUnlock(context.Context, *sql.Conn) error {
+	return l.release()
+}
+
+var _ lock.Locker = (*blockingLocker)(nil)
+
+type blockingLocker struct {
+	blockingLockState
+}
+
+func (l *blockingLocker) Lock(context.Context, *sql.DB) error {
+	return l.acquire()
+}
+
+func (l *blockingLocker) Unlock(context.Context, *sql.DB) error {
+	return l.release()
+}
+
+var _ lock.SessionLocker = (*unsyncSessionLocker)(nil)
+
+type unsyncSessionLocker struct {
+	held bool
+}
+
+func (l *unsyncSessionLocker) SessionLock(context.Context, *sql.Conn) error {
+	if l.held {
+		return errors.New("session lock already held")
+	}
+	l.held = true
+	return nil
+}
+
+func (l *unsyncSessionLocker) SessionUnlock(context.Context, *sql.Conn) error {
+	if !l.held {
+		return errors.New("session lock not held")
+	}
+	l.held = false
+	return nil
+}
+
+func runConcurrentLockCleanupTest(t *testing.T, p *goose.Provider, state *blockingLockState) {
+	t.Helper()
+	ctx := context.Background()
+
+	err1Ch := make(chan error, 1)
+	go func() {
+		_, err := p.Status(ctx)
+		err1Ch <- err
+	}()
+
+	// Wait until goroutine 1 is inside Unlock/SessionUnlock.
+	<-state.unlockStarted
+
+	// Launch a second concurrent Provider call while goroutine 1 is still unlocking.
+	started2 := make(chan struct{})
+	err2Ch := make(chan error, 1)
+	go func() {
+		close(started2)
+		_, err := p.Status(ctx)
+		err2Ch <- err
+	}()
+	<-started2
+
+	// If Provider.mu was released before Unlock/SessionUnlock finished, goroutine 2
+	// enters Lock/SessionLock immediately and fails while goroutine 1 is still blocked.
+	select {
+	case err2 := <-err2Ch:
+		close(state.allowUnlock)
+		err1 := <-err1Ch
+		require.NoError(t, err1)
+		require.NoError(t, err2)
+		t.Fatal("second operation completed before first unlock finished")
+	case <-time.After(50 * time.Millisecond):
+		// Expected when Provider.mu stays held across Unlock/SessionUnlock.
+		close(state.allowUnlock)
+	}
+
+	require.NoError(t, <-err1Ch)
+	require.NoError(t, <-err2Ch)
+	require.False(t, state.overlapped.Load())
 }
 
 func TestNoVersioning(t *testing.T) {
