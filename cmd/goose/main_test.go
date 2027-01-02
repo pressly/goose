@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"testing"
 )
 
@@ -64,5 +65,15 @@ func TestFirstNonEmpty(t *testing.T) {
 				t.Errorf("expected %q, got %q", tt.expected, result)
 			}
 		})
+	}
+}
+
+func TestGooseInitValidates(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "migrations")
+	if err := gooseInit(dir); err != nil {
+		t.Fatalf("gooseInit failed: %v", err)
+	}
+	if err := printValidate(dir, false); err != nil {
+		t.Fatalf("printValidate failed on goose init output: %v", err)
 	}
 }
